@@ -60,3 +60,9 @@ test("عبر الزمن: الشريط يصل إلى أقرب عنوان، وال
   for (let y = 1; y <= 1310; y++) { const e = T[nearest(T, y, h)], best = Math.min(...T.map((x) => Math.abs(x.y - y))); assert.equal(Math.abs(e.y - y), best); assert.ok(era(y).y <= y); }
   assert.deepEqual(ERAS.map((e) => e.y), ERAS.map((e) => e.y).sort((a, b) => a - b)); assert.equal(era(661).n, "الدولة المملوكية"); assert.equal(era(567).n, "الدولة الأيوبية");
 });
+import { ummAlQura, BOOKS } from "../js/others.js";
+test("المصادر الأخرى: أم القرى وأوائل الشهور والحوليات", () => {
+  const u = ummAlQura(E.greg2j(2026, 12, 27)); assert.deepEqual([u.d, u.m, u.y], [18, 7, 1448]); assert.equal(ummAlQura(E.h2j(658)), null);
+  for (const [y, m, w, k, b] of load("month-firsts.json")) { assert.equal(E.wd(E.h2j(y, m) + k), w); assert.ok(Math.abs(k) <= 2 && BOOKS[b]); }
+  const A = load("annals.json"); assert.ok(Object.keys(A).length > 900); for (const y in A) for (const b in A[y]) { const [lo, hi] = BOOKS[b].r.match(/\d+/g).map(Number); assert.ok(y >= lo && y <= hi, b + y); }
+});

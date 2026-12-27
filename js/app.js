@@ -2,6 +2,7 @@ import * as E from "./engine.js";
 import * as X from "./export.js";
 import * as B from "./book.js";
 import * as T from "./today.js";
+import * as O from "./others.js";
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -74,8 +75,19 @@ function show(keep) {
   ${bk ? "" : `<p class="note w">تاريخ محسوب رياضيًا وليس مستخرجًا من الكتاب. جداول الكتاب من 1 إلى 1500هـ.</p>`}
   ${one || r.unit === "month" ? R.map((x) => `<p class="note w">${esc(revText(x))}</p>`).join("") : ""}
   <div class="row noprint">${one ? `<button class="b" data-do="prev">اليوم السابق</button><button class="b" data-do="next">اليوم التالي</button>` : ""}<button class="b" data-do="year">تقويم سنة ${h.y}هـ</button>${bk ? `<button class="b" data-page="${pageOf(h.y, h.m)}">صفحة الكتاب</button>` : ""}<button class="b" data-do="copy">نسخ</button>${framed ? "" : `<button class="b" data-do="share">مشاركة</button><button class="b" data-do="print">طباعة</button>`}<button class="b" data-do="fav" aria-pressed="${fav}">${fav ? "في المفضلة" : "حفظ في المفضلة"}</button></div>
-  <p class="mute">الكتاب تقويم حسابي ثابت. قد يختلف عن رؤية الهلال الفعلية بيوم أو يومين، فعوّل على يوم الأسبوع المذكور في المصدر.</p><div id="cev"></div>`;
-  dayEvents();
+  <p class="mute">الكتاب تقويم حسابي ثابت. قد يختلف عن رؤية الهلال الفعلية بيوم أو يومين، فعوّل على يوم الأسبوع المذكور في المصدر.</p><div id="cot"></div><div id="cev"></div>`;
+  dayEvents(); others(r, h);
+}
+// شواهد من خارج الكتاب على اليوم أو الشهر المحوَّل
+function others(r, h) {
+  if (r.unit === "year") return;
+  const draw = () => {
+    const el = $("#cot"); if (!el || cur !== r) return; const out = [], one = r.unit === "day", q = one && O.ummAlQura(r.a);
+    if (q) out.push(`<p>تقويم أم القرى: <b>${E.fmt("h", q)}</b>${q.d === h.d && q.m === h.m ? "، ويوافق حساب الكتاب" : ""}.</p>`);
+    for (const [y, m, w, k, b, v, p] of O.firsts(D["month-firsts"] ?? [], h.y, h.m)) out.push(`<p>${O.BOOKS[b].a.split(" (")[0]}: أول ${E.H[m - 1]} ${y}هـ <b>${E.W[w]}</b>، ${O.shift(k)}.${k && one ? ` فيكون ${h.d} ${E.H[m - 1]} على قوله ${E.W[E.wd(r.a + k)]} ${E.fmt("f", E.j2f(r.a + k))}.` : ""} <span class="mute">${O.cite(b, v, p)}</span></p>`);
+    el.innerHTML = out.length ? `<div class="note"><h3>في مصادر أخرى</h3>${out.join("")}</div>` : "";
+  };
+  draw(); load("month-firsts").then(draw).catch(() => {});
 }
 const label = () => (S.m ? `${S.d ? S.d + " " : ""}${E.MON[S.cal][S.m - 1]} ${S.y}` : `سنة ${S.y}`) + ` ${E.SUF[S.cal]}${"jg".includes(S.cal) ? ` (${E.CAL[S.cal]})` : ""}`;
 const summary = () => { const p = (c) => (cur.a === cur.b ? E.fmt(c, E.from(c, cur.a)) : `${E.fmt(c, E.from(c, cur.a))} – ${E.fmt(c, E.from(c, cur.b))}`), h = E.j2h(cur.a), jl = cur.a < E.SWITCH, bk = E.inBook(cur.a) && E.inBook(cur.b); return [`${E.W[E.wd(cur.a)]}، ${p("h")}`, `الميلادي (${jl ? "يولياني" : "غريغوري"}): ${p("f")}`, `القبطي: ${p("c")}`, `${jl ? "الغريغوري الممتد" : "اليولياني"}: ${p(jl ? "g" : "j")}`, bk ? `المرجع: التوفيقات الإلهامية، ص ${pageOf(h.y, h.m)}` : "تاريخ محسوب رياضيًا وليس مستخرجًا من الكتاب"].join("\n"); };
@@ -143,11 +155,11 @@ function today() {
   put("sl", M === "t" ? `<div class="sl"><input type="range" id="tds" min="1" max="1310" aria-label="السنة الهجرية"><span><i>1هـ</i><i>اسحب لتنتقل بين السنين</i><i>1310هـ</i></span></div>` : "");
   const rg = $("#tds"); if (rg) { if (!TD.hold) rg.value = e.y; rg.setAttribute("aria-valuetext", `سنة ${e.y} هجرية، ${A.n}`); }
   put("ev", ask ? "" : `<div class="hl" aria-live="polite">${M === "t" ? "" : `<p class="yr2">${near ? `أقرب حادثة: ${e.d} ${E.H[e.m - 1]}، ` : ""}سنة ${e.y}هـ / ${e.g.y}م</p>`}<h2>${esc(e.h)}</h2><p class="ag">${ago}${near || M === "t" ? "" : `، يوافق ${dm}`}</p></div>${M === "b" ? age(bj) : ""}`);
-  put("bk", ask ? "" : `<details><summary>نص الكتاب</summary><p class="bk">${esc(e.t)}</p><p class="sm">${e.v ? "روجع على الصورة." : "النص قراءة آلية قد تخطئ في كلمات، والعنوان صياغة حديثة له."} <button data-page="${e.p}">ص ${e.p}</button></p></details>`);
+  put("bk", ask ? "" : `<details><summary>نص الكتاب</summary><p class="bk">${esc(e.t)}</p><p class="sm">${e.v ? "روجع على الصورة." : "النص قراءة آلية قد تخطئ في كلمات، والعنوان صياغة حديثة له."} <button data-page="${e.p}">ص ${e.p}</button> <button data-oy="${e.y}">سنة ${e.y}هـ في كتب أخرى</button></p></details>`);
   const step = R.length > 1 ? `<button data-td="i-" aria-label="الحادثة السابقة">‹</button><span class="num">${TD.i + 1} من ${R.length}</span><button data-td="i+" aria-label="الحادثة التالية">›</button>` : "";
   const nav = M === "d" ? `<button data-td="d-">${TD.off ? "اليوم السابق" : "أمس"}</button>${TD.off ? `<button data-td="d0">عودة إلى اليوم</button>` : ""}<button data-td="d+">${TD.off ? "اليوم التالي" : "غدًا"}</button><button data-td="pick" aria-expanded="${TD.pn}">تاريخ آخر</button>` : M === "b" ? `<button data-td="pick">تغيير التاريخ</button>` : "";
   const alt = [-1, 1].map((k) => { const a = TD.adj + k, x = E.j2h(j + a); return Math.abs(a) > 2 ? "" : ` <button data-td="a${k < 0 ? "-" : "+"}">${x.d} ${E.H[x.m - 1]}</button>`; }).join(" أو");
-  put("ct", ask ? "" : `<div class="ct">${step}${nav}<button class="g" data-td="${framed ? "copy" : "img"}">${framed ? "نسخ" : "شارك بطاقة"}</button>${all > R.length && !near ? `<button data-td="all">كل حوادث اليوم (${all})</button>` : ""}</div>${close ? `<p class="sm">إن خالف هلال بلدك، فاختر تاريخ ${TD.off ? "هذا اليوم" : "اليوم"}:${alt}${TD.adj ? ` <button data-td="a0">حساب الكتاب</button>` : ""}</p>` : ""}`);
+  put("ct", ask ? "" : `<div class="ct">${step}${nav}<button class="g" data-td="${framed ? "copy" : "img"}">${framed ? "نسخ" : "شارك بطاقة"}</button>${all > R.length && !near ? `<button data-td="all">كل حوادث اليوم (${all})</button>` : ""}</div>${close ? `<p class="sm">إن خالف هلال بلدك، فاختر تاريخ ${TD.off ? "هذا اليوم" : "اليوم"}:${alt}${TD.adj ? ` <button data-td="a0">حساب الكتاب</button>` : ""}${(() => { const q = O.ummAlQura(j); return q ? `<br>في تقويم أم القرى: ${q.d} ${E.H[q.m - 1]}.` : ""; })()}</p>` : ""}`);
   $("#tda").hidden = true;
 }
 const panel = (M, j) => {
@@ -221,10 +233,20 @@ V.year = () => {
     <table class="yr"><thead><tr><th>الشهر</th><th>أوله</th><th>الإفرنكي</th><th>القبطي</th><th>أيامه</th><th class="pg">الصفحة</th></tr></thead><tbody>${E.H.map((n, i) => { const j = E.h2j(Y, i + 1), bad = R.some((r) => r.m === i + 1); return `<tr class="mon" data-m="${i + 1}"><td><button class="lk" aria-expanded="false">${n}</button>${bad ? ` <span class="tag no">تصويب</span>` : ""}</td><td>${E.W[E.wd(j)]}</td><td class="num">${E.fmt("f", E.j2f(j)).slice(0, -2)}</td><td class="num">${E.fmt("c", E.j2c(j)).slice(0, -2)}</td><td class="num">${E.hLen(Y, i + 1)}</td><td class="pg num">${bk ? pageOf(Y, i + 1) : "–"}</td></tr>`; }).join("")}</tbody></table>
     ${R.length ? `<div class="note w"><h3>خانات خالفت بقية صفها في الكتاب</h3><ul>${R.map((r) => `<li>${E.H[r.m - 1]}: ${esc(revText(r))}</li>`).join("")}</ul></div>` : ""}
     ${N ? `<p class="note">غاية فيضان النيل بمقياس الروضة: <b>${nileText(N)}</b></p>` : ""}
-    <div><h2>حوادث السنة</h2>${ev.length ? evList(ev) : `<p class="mute">${Y > 1310 && bk ? "وقف المؤلف بتوقيعاته عند سنة 1310هـ. وما بعدها في المطبوع من تأليف د. محمد عمارة، ولم يُنقل هنا لأن حقوقه محفوظة." : "لم يذكر الكتاب حادثة لهذه السنة، أو لم تُقرأ آليًا. راجع الصفحة."}</p>`}</div>`;
+    <div><h2>حوادث السنة</h2>${ev.length ? evList(ev) : `<p class="mute">${Y > 1310 && bk ? "وقف المؤلف بتوقيعاته عند سنة 1310هـ. وما بعدها في المطبوع من تأليف د. محمد عمارة، ولم يُنقل هنا لأن حقوقه محفوظة." : "لم يذكر الكتاب حادثة لهذه السنة، أو لم تُقرأ آليًا. راجع الصفحة."}</p>`}</div><div id="yo"></div>`;
+    yearOthers();
     $("#yf").onsubmit = (e) => { e.preventDefault(); const y = int($("#yy")); if (!(y >= 1 && y <= 9000)) { $("#ye").textContent = "اكتب سنة هجرية بين 1 و9000."; $("#ye").hidden = false; return; } openYear(y); };
   });
 };
+async function yearOthers() {
+  const y = Y; try { await Promise.all(["annals", "month-firsts"].map(load)); } catch { return; }
+  const el = $("#yo"), A = D.annals[y]; if (!el || y !== Y) return; const F = O.firsts(D["month-firsts"], y);
+  if (!A && !F.length) return;
+  el.innerHTML = `<h2>السنة في كتب أخرى</h2>${A ? `<p class="mute">مقتطف من أول كلام كل مؤرخ عن السنة وعناوين فصوله، استُخرج آليًا ولم يُراجع. الجزء والصفحة للطبعة المرقمنة.</p><ul class="ev">${Object.keys(O.BOOKS).filter((k) => A[k]).map((k) => { const [v, p, t, H] = A[k], b = O.BOOKS[k]; return `<li><span class="m"><b>${b.n}</b><span>${b.a}</span>${p ? `<span>ج ${v}، ص ${p}</span>` : ""}<a href="https://shamela.ws/book/${b.id}" target="_blank" rel="noopener">الكتاب في الشاملة</a></span>${t ? `<p>${esc(t)}</p>` : ""}${H.length ? `<details${H.length < 6 ? " open" : ""}><summary>فصول السنة (${H.length})</summary><ul>${H.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details>` : ""}</li>`; }).join("")}</ul>` : ""}
+  ${F.length ? `<h3>أوائل الشهور كما نص عليها المؤرخون</h3><table><thead><tr><th>الشهر</th><th>أوله عندهم</th><th>في الكتاب</th><th>المرجع</th></tr></thead><tbody>${F.map(([, m, w, k, b, v, p]) => `<tr><td>${E.H[m - 1]}</td><td>${E.W[w]}${k ? ` <span class="tag">${k > 0 ? "بعده" : "قبله"} ${Math.abs(k) === 1 ? "بيوم" : "بيومين"}</span>` : ""}</td><td>${E.W[E.wd(E.h2j(y, m))]}</td><td>${O.cite(b, v, p)}</td></tr>`).join("")}</tbody></table>` : ""}`;
+  if (yearOthers.go) { yearOthers.go = false; el.scrollIntoView({ block: "start" }); }
+}
+document.addEventListener("click", (e) => { const t = e.target.closest("[data-oy]"); if (t) { yearOthers.go = true; openYear(Number(t.dataset.oy)); } });
 $("#v-year").addEventListener("click", (e) => {
   const t = e.target.closest("[data-y]"); if (t) { const y = Y + Number(t.dataset.y); if (y > 0) openYear(y); return; }
   if (e.target.closest("[data-print]")) return print();
@@ -331,10 +353,13 @@ V.sources = () => {
     const s = D.sources, R = D["extraction-review"], ev = D["historical-events"], n = (k) => R.filter((r) => r.kind === k).length;
     el.innerHTML = `<div><h1>الكتاب والتوثيق</h1><p>${esc(s.book.title)}، ${esc(s.book.author)}. ${esc(s.book.edition)}</p></div>
     <div class="two"><div><h2>كيف قُرئت الجداول</h2><p>${esc(s.method.tables)}</p></div><div><h2>ما نوع تقويم الكتاب</h2><p>${esc(s.method.calendar)}</p></div><div><h2>التوقيعات</h2><p>${esc(s.method.events)}</p></div><div><h2>مشهد «في مثل هذا اليوم»</h2><p>الحوادث وتواريخها من الكتاب، وعناوينها القصيرة صياغة حديثة. أسماء العصور وألوان السماء والمباني من إعداد الموقع، وشكل القمر محسوب من يوم الشهر.</p></div><div><h2>الحقوق</h2><p>${esc(s.rights)}</p></div></div>
+    <div><h2>مصادر أخرى بجانب الكتاب</h2><p>تُعرض منفصلة ولا تغيّر جداول الكتاب ولا نصوصه.</p><div class="scroll"><table><thead><tr><th>المصدر</th><th>يغطي</th><th>فائدته</th></tr></thead><tbody>${Object.values(O.BOOKS).map((b) => `<tr><td><a href="https://shamela.ws/book/${b.id}" target="_blank" rel="noopener">${b.n}</a><br>${b.a}</td><td>${b.r}</td><td>${b.s}</td></tr>`).join("")}<tr><td>تقويم أم القرى</td><td>1300–1500هـ</td><td>التقويم الرسمي في السعودية، من مكتبة التواريخ في المتصفح</td></tr></tbody></table></div>
+    <p id="ofs"></p><p class="mute">نصوص الحوليات الرقمية من <a href="https://github.com/OpenITI" target="_blank" rel="noopener">مدونة OpenITI</a> برخصة <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.ar" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>: النسبة إلى المصدر، ولا استعمال تجاري، والترخيص بالمثل. وتخضع ملفات <span dir="ltr">annals.json</span> و<span dir="ltr">month-firsts.json</span> المستخرجة منها للرخصة نفسها.</p></div>
     <div class="note"><h2>نسختك من الكتاب</h2><p>اختر ملف PDF مرة واحدة ليفتح زر «صفحة الكتاب» الصفحة المقصودة. يبقى الملف على جهازك ولا يُرفع إلى أي مكان.</p><div class="row" id="bk"></div></div>
     <div><h2>قائمة المراجعة</h2><p class="mute">${n("misprint")} خانة خالفت بقية صفها، و${n("missing")} خانة ساقطة، و${n("unclear")} خانات غير واضحة في المسح، من 72,000 خانة. وفي التوقيعات ${nf(ev.filter((e) => !e.v).length)} نصًا ينتظر المراجعة بالعين.</p><div class="scroll"><table><thead><tr><th>السنة والشهر</th><th>الملاحظة</th><th>الصفحة</th></tr></thead><tbody>${R.map((r) => `<tr><td>${E.H[r.m - 1]} ${r.y}</td><td>${esc(revText(r))}</td><td><button class="lk" data-page="${r.p}">${r.p}</button></td></tr>`).join("")}</tbody></table></div></div>
     <div><h2>للمقارنة</h2><ul>${s.links.map((l) => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.name)}</a>: ${esc(l.use)}</li>`).join("")}</ul></div>`;
     bookBtns();
+    load("month-firsts").then((F) => { const n = F.length, c = (k) => Math.round((F.filter((r) => Math.abs(r[3]) <= k).length / n) * 100); $("#ofs").textContent = `نص المؤرخون على يوم أول الشهر في ${n} موضعًا، أغلبها عند المقريزي بين 800 و844هـ. وافق حساب الكتاب ${c(0)}% منها تمامًا، و${c(1)}% في حدود يوم واحد. وهذا مقياس عملي لدقة التحويل عند مقابلة تاريخ مؤرَّخ بالرؤية.`; }).catch(() => {});
   });
 };
 async function bookBtns() { const h = await B.has(), el = $("#bk"); if (el) el.innerHTML = `<label class="b">${h ? "استبدل الملف" : "اختر ملف الكتاب"}<input type="file" accept="application/pdf" data-book hidden></label>${h ? `<button class="b" data-page="33">افتح الكتاب</button><button class="b" data-forget>احذفه من هذا الجهاز</button>` : ""}`; }
