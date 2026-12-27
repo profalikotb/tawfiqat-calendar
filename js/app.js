@@ -101,37 +101,104 @@ $("#v-convert").addEventListener("click", (e) => {
   if (k === "fav") { const l = label(), f = mem.get("fav", []); mem.set("fav", f.some((x) => x.k === l) ? f.filter((x) => x.k !== l) : [{ ...S, k: l }, ...f].slice(0, 40)); show(); hist(); }
 });
 
-/* ---------- في مثل هذا اليوم ---------- */
+/* ---------- في مثل هذا اليوم ----------
+   ثلاثة أوضاع: d اليوم أو تاريخ يختاره الزائر، b يوم ميلاده، t عبر الزمن. تُرسم أجزاء المشهد منفصلة كي لا ينقطع سحب الشريط */
 const now = () => { const d = new Date(); return E.greg2j(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
-let TD = { off: 0, i: 0, adj: mem.get("adj", 0), day: now() };
+const cnt = (n, [one, two, few, many, hun]) => { const r = n % 100; return n === 1 ? one : n === 2 ? two : `${nf(n)} ${r >= 3 && r <= 10 ? few : r > 10 ? many : hun}`; };
+const YR = { h: ["سنة هجرية", "سنتين هجريتين", "سنوات هجرية", "سنة هجرية", "سنة هجرية"], g: ["سنة ميلادية", "سنتين ميلاديتين", "سنوات ميلادية", "سنة ميلادية", "سنة ميلادية"] }, DY = ["يوم", "يومين", "أيام", "يومًا", "يوم"], MO = ["شهر", "شهرين", "أشهر", "شهرًا", "شهر"];
+let TD = { mode: "d", off: 0, i: 0, y: 0, adj: mem.get("adj", 0), day: now(), birth: mem.get("birth", null), pn: false, dir: "" };
+const birthJ = () => { const b = TD.birth, r = b && E.toJ(b.cal, b.y, b.m, b.d); return r && !r.err ? r.j : null; };
 function today() {
-  const el = $("#td"); if (!el || !D["historical-events"]) return;
-  // المطابقة الهجرية تتبع تعديل المستخدم لرؤية الهلال، والميلادية تتبع اليوم نفسه
-  const j = TD.day + TD.off, hj = j + TD.adj, L = D["historical-events"], h = E.j2h(hj), g = E.j2greg(j);
-  let R = [...T.matches(L, hj).filter((x) => x.by === "h"), ...T.matches(L, j).filter((x) => x.e.g.m === g.m && x.e.g.d === g.d && !(x.e.m === h.m && x.e.d === h.d)).map((x) => ({ ...x, by: "f" }))], all = R.length, near = 0;
-  R = R.filter((x) => x.e.h); if (!R.length) { const p = T.pick(L, hj); R = p.list; near = p.off; }
-  if (!R.length) return el.remove();
-  TD.i = ((TD.i % R.length) + R.length) % R.length; TD.item = R[TD.i]; TD.j = hj;
-  const { e, by } = TD.item, ago = by === "h" ? h.y - e.y : g.y - e.g.y, title = TD.off === 0 ? "في مثل هذا اليوم" : TD.off === 1 ? "في مثل يوم غد" : TD.off === -1 ? "في مثل يوم أمس" : "في مثل يوم";
-  el.className = "td"; el.setAttribute("role", "region"); el.setAttribute("aria-label", "في مثل هذا اليوم");
-  el.innerHTML = `${T.scene(h.d, innerWidth < 700 ? 620 : 1200, innerWidth < 700 ? 900 : 640)}<div class="tx"><p class="ti">${title}</p><p class="dt"><b>${h.d} ${E.H[h.m - 1]} ${h.y}هـ</b><span>${E.W[E.wd(j)]} ${E.fmt("g", g)}، ${E.fmt("c", E.j2c(j))}</span></p>
-  <div class="hl" aria-live="polite"><p class="yr2">${near ? `أقرب حادثة: ${e.d} ${E.H[e.m - 1]}، ` : ""}سنة ${e.y}هـ / ${e.g.y}م</p><h2>${esc(e.h)}</h2><p class="ag">${ago > 0 ? `منذ ${nf(ago)} سنة ${by === "h" ? "هجرية" : "ميلادية"}` : ""}${near ? "" : by === "h" ? `، يوافق ${h.d} ${E.H[h.m - 1]}` : `، يوافق ${g.d} ${E.F[g.m - 1]}`}</p></div>
-  <details><summary>نص الكتاب</summary><p class="bk">${esc(e.t)}</p><p class="sm">${e.v ? "روجع على الصورة." : "النص قراءة آلية قد تخطئ في كلمات، والعنوان صياغة حديثة له."} <button data-page="${e.p}">ص ${e.p}</button></p></details>
-  <div class="ct">${R.length > 1 ? `<button data-td="i-" aria-label="الحادثة السابقة">‹</button><span class="num">${TD.i + 1} من ${R.length}</span><button data-td="i+" aria-label="الحادثة التالية">›</button>` : ""}<button data-td="d-">أمس</button>${TD.off ? `<button data-td="d0">اليوم</button>` : ""}<button data-td="d+">غدًا</button><button class="g" data-td="${framed ? "copy" : "img"}">${framed ? "نسخ" : "شارك بطاقة"}</button>${all > R.length && !near ? `<button data-td="all">كل حوادث اليوم (${all})</button>` : ""}</div>
-  <p class="sm">هلالك مختلف؟ <button data-td="a-">قدّم الهجري يومًا</button> <button data-td="a+">أخّره يومًا</button>${TD.adj ? ` <button data-td="a0">إلغاء التعديل (${TD.adj > 0 ? "+" : "−"}${Math.abs(TD.adj)})</button>` : ""}</p><div id="tda" hidden></div></div>`;
+  const el = $("#td"), L = D["historical-events"]; if (!el || !L) return;
+  const M = TD.mode, bj = birthJ(), ask = M === "b" && (bj === null || TD.pn), close = M === "d" && Math.abs(TD.off) < 45;
+  // تعديل الهلال يخص الأيام القريبة وحدها. المطابقة الهجرية تتبعه، والميلادية تتبع اليوم نفسه
+  let j = M === "b" ? bj ?? TD.day : TD.day + TD.off, hj = j + (close ? TD.adj : 0), R, all = 0, near = 0, A;
+  if (M === "t") {
+    const Z = (TD.line ??= T.line(L)); TD.i = Math.max(0, Math.min(Z.length - 1, TD.i)); const e = Z[TD.i];
+    R = Z.map((e) => ({ e, by: "h" })); j = hj = E.h2j(e.y, e.m, e.d); A = T.era(e.y);
+  } else {
+    const h = E.j2h(hj), f = E.j2f(j);
+    R = [...T.matches(L, hj).filter((x) => x.by === "h"), ...T.matches(L, j).filter((x) => x.e.g.m === f.m && x.e.g.d === f.d && !(x.e.m === h.m && x.e.d === h.d)).map((x) => ({ ...x, by: "f" }))]; TD.list = R.map((x) => x.e); all = R.length;
+    if (M === "d" && !close) R.sort((x, y) => (y.e.y === h.y) - (x.e.y === h.y)); // من حوادث السنة المختارة نفسها أولًا
+    R = R.filter((x) => x.e.h); if (!R.length) { const p = T.pick(L, hj); R = p.list; near = p.off; }
+    if (!R.length) return el.remove();
+    TD.i = ((TD.i % R.length) + R.length) % R.length;
+  }
+  const h = E.j2h(hj), g = E.j2f(j), { e, by } = (TD.item = R[TD.i]), who = TD.birth?.name;
+  const title = M === "t" ? A.n : M === "b" ? (who ? `في مثل يوم ميلاد ${who}` : "في مثل يوم ميلادك") : ({ 0: "في مثل هذا اليوم", 1: "في مثل يوم غد", "-1": "في مثل يوم أمس" })[TD.off] ?? "في مثل يوم";
+  const n = M === "t" ? E.j2h(TD.day + TD.adj).y - e.y : by === "h" ? h.y - e.y : g.y - e.g.y, span = cnt(Math.abs(n), YR[by === "h" ? "h" : "g"]), ref = M === "b" ? (who ? `ميلاد ${esc(who)}` : "ميلادك") : "هذا التاريخ";
+  const ago = n === 0 ? "في السنة نفسها" : M === "t" || close ? `منذ ${span}` : n > 0 ? `قبل ${ref} بـ${/^\d/.test(span) ? " " : ""}${span}` : `بعد ${ref} بـ${/^\d/.test(span) ? " " : ""}${span}`;
+  const dm = by === "h" ? `${h.d} ${E.H[h.m - 1]}` : `${g.d} ${E.F[g.m - 1]}`;
+  TD.card = { d: h.d, item: TD.item, a: A, title: M === "t" ? "من حوادث التاريخ" : title, sub: M === "b" ? E.fmt("f", g) : `${h.d} ${E.H[h.m - 1]}${M === "t" ? ` ${h.y}هـ` : ""}` };
+  TD.text = `${TD.card.title}، ${evDate(e)} (${E.fmt("f", e.g)}): ${e.h}.\nالمرجع: التوفيقات الإلهامية، ص ${e.p}`;
+  if (!$(".tx", el)) {
+    el.className = "td"; el.setAttribute("role", "region"); el.setAttribute("aria-label", "في مثل هذا اليوم");
+    el.innerHTML = `<div class="sc" style="display:contents"></div><div class="tx"><div class="md" role="group" aria-label="طريقة العرض">${[["d", "اليوم"], ["b", "يوم ميلادي"], ["t", "عبر الزمن"]].map(([k, t]) => `<button data-td="m${k}">${t}</button>`).join("")}</div>${["hd", "pn", "sl", "ev", "bk", "ct"].map((k) => `<div class="part" id="td-${k}"></div>`).join("")}<div id="tda" hidden></div></div>`;
+  }
+  el.dataset.dir = TD.dir; $$(".md button", el).forEach((b) => b.setAttribute("aria-pressed", b.dataset.td === "m" + M));
+  const put = (k, html) => { const b = k === "sc" ? $(".sc", el) : $("#td-" + k); if (b._h !== html) { b._h = html; b.innerHTML = html; } }, sm = innerWidth < 700;
+  put("sc", T.scene(h.d, sm ? 620 : 1200, sm ? 900 : 640, A, !sm) + (sm ? T.moon(h.d, A) : ""));
+  put("hd", ask ? `<p class="ti">يوم ميلادك في التاريخ</p>` : `<p class="ti">${esc(title)}</p><p class="dt"><b>${h.d} ${E.H[h.m - 1]} ${h.y}هـ</b><span>${E.W[E.wd(j)]} ${E.fmt("f", g)}، ${E.fmt("c", E.j2c(j))}</span></p>`);
+  put("pn", ask || (M === "d" && TD.pn) ? panel(M, j) : "");
+  put("sl", M === "t" ? `<div class="sl"><input type="range" id="tds" min="1" max="1310" aria-label="السنة الهجرية"><span><i>1هـ</i><i>اسحب لتنتقل بين السنين</i><i>1310هـ</i></span></div>` : "");
+  const rg = $("#tds"); if (rg) { if (!TD.hold) rg.value = e.y; rg.setAttribute("aria-valuetext", `سنة ${e.y} هجرية، ${A.n}`); }
+  put("ev", ask ? "" : `<div class="hl" aria-live="polite">${M === "t" ? "" : `<p class="yr2">${near ? `أقرب حادثة: ${e.d} ${E.H[e.m - 1]}، ` : ""}سنة ${e.y}هـ / ${e.g.y}م</p>`}<h2>${esc(e.h)}</h2><p class="ag">${ago}${near || M === "t" ? "" : `، يوافق ${dm}`}</p></div>${M === "b" ? age(bj) : ""}`);
+  put("bk", ask ? "" : `<details><summary>نص الكتاب</summary><p class="bk">${esc(e.t)}</p><p class="sm">${e.v ? "روجع على الصورة." : "النص قراءة آلية قد تخطئ في كلمات، والعنوان صياغة حديثة له."} <button data-page="${e.p}">ص ${e.p}</button></p></details>`);
+  const step = R.length > 1 ? `<button data-td="i-" aria-label="الحادثة السابقة">‹</button><span class="num">${TD.i + 1} من ${R.length}</span><button data-td="i+" aria-label="الحادثة التالية">›</button>` : "";
+  const nav = M === "d" ? `<button data-td="d-">${TD.off ? "اليوم السابق" : "أمس"}</button>${TD.off ? `<button data-td="d0">عودة إلى اليوم</button>` : ""}<button data-td="d+">${TD.off ? "اليوم التالي" : "غدًا"}</button><button data-td="pick" aria-expanded="${TD.pn}">تاريخ آخر</button>` : M === "b" ? `<button data-td="pick">تغيير التاريخ</button>` : "";
+  const alt = [-1, 1].map((k) => { const a = TD.adj + k, x = E.j2h(j + a); return Math.abs(a) > 2 ? "" : ` <button data-td="a${k < 0 ? "-" : "+"}">${x.d} ${E.H[x.m - 1]}</button>`; }).join(" أو");
+  put("ct", ask ? "" : `<div class="ct">${step}${nav}<button class="g" data-td="${framed ? "copy" : "img"}">${framed ? "نسخ" : "شارك بطاقة"}</button>${all > R.length && !near ? `<button data-td="all">كل حوادث اليوم (${all})</button>` : ""}</div>${close ? `<p class="sm">إن خالف هلال بلدك، فاختر تاريخ ${TD.off ? "هذا اليوم" : "اليوم"}:${alt}${TD.adj ? ` <button data-td="a0">حساب الكتاب</button>` : ""}</p>` : ""}`);
+  $("#tda").hidden = true;
 }
+const panel = (M, j) => {
+  const b = TD.birth, v = M === "b" ? b ?? { cal: "g", y: "", m: null, d: "" } : { cal: "g", ...E.j2greg(j) }, sel = (c) => E.MON[c].map((n, i) => `<option value="${i + 1}"${i + 1 === v.m ? " selected" : ""}>${n}</option>`).join("");
+  return `<form class="pn" id="tdf" novalidate><div class="dmy"><label>اليوم<input name="d" inputmode="numeric" maxlength="2" value="${v.d}"></label><label>الشهر<select name="m">${v.m ? "" : `<option value="">اختر</option>`}${sel(v.cal)}</select></label><label>السنة<input name="y" inputmode="numeric" maxlength="4" value="${v.y}"></label></div>
+  <label>التقويم<select name="cal"><option value="g">ميلادي</option><option value="h"${v.cal === "h" ? " selected" : ""}>هجري</option></select></label>${M === "b" ? `<label>الاسم على البطاقة، إن أردت<input name="name" maxlength="40" autocomplete="off" value="${esc(b?.name ?? "")}"></label>` : ""}
+  <p class="err" role="alert" hidden></p><div class="ct"><button class="g">${M === "b" ? "أرني ذلك اليوم" : "اذهب إلى هذا اليوم"}</button>${M === "d" || b ? `<button type="button" data-td="shut">إلغاء</button>` : ""}${M === "b" && b ? `<button type="button" data-td="wipe">احذف بياناتي</button>` : ""}</div>${M === "b" ? `<p class="sm">يُحفظ التاريخ والاسم على جهازك وحده.</p>` : ""}</form>`;
+};
+function age(bj) {
+  const t = TD.day, dual = (s) => s.replace("سنتين هجريتين", "سنتان هجريتان").replace("سنتين ميلاديتين", "سنتان ميلاديتان").replace("شهرين", "شهران").replace("يومين", "يومان");
+  const say = (c) => { const x = E.diff(c, bj, t), p = [x.y && cnt(x.y, YR[c]), x.m && cnt(x.m, MO), !x.y && x.d && cnt(x.d, DY)].filter(Boolean); return dual(p.join(" و")); };
+  const b = E.j2h(bj); let y = E.j2h(t).y, n; do n = E.h2j(y, b.m, Math.min(b.d, E.hLen(y++, b.m))); while (n < t);
+  return `<p class="ag">${bj === t ? "" : `العمر اليوم: ${say("g")}. وبالهجري: ${say("h")}.<br>`}ذكرى الميلاد الهجرية القادمة: ${E.W[E.wd(n)]} ${E.fmt("g", E.j2greg(n))}${n === t ? "، وهي اليوم" : `، بعد ${cnt(n - t, DY)}`}.</p><p class="sm">الهجري وشكل القمر محسوبان، وقد يخالفان الرؤية بيوم أو يومين.</p>`;
+}
+const move = (n) => { TD.dir = n > 0 ? "n" : "p"; if (TD.mode === "d") { TD.off += n; TD.i = 0; } else TD.i += n; TD.pn = false; today(); };
+document.addEventListener("submit", (ev) => {
+  if (ev.target.id !== "tdf") return; ev.preventDefault();
+  const f = ev.target.elements, cal = f.cal.value, y = int(f.y), m = Number(f.m.value), d = int(f.d), bad = (s) => { const p = $(".err", ev.target); p.textContent = s; p.hidden = false; };
+  if (!y || !m || !d) return bad("أكمل اليوم والشهر والسنة بالأرقام."); if (y < 100 && cal === "g") return bad("اكتب السنة كاملة، مثل 1960.");
+  const r = E.toJ(cal, y, m, d); if (r.err) return bad(r.err); if (r.j < E.h2j(1)) return bad("أول تاريخ متاح هو 1 محرم سنة 1هـ.");
+  if (TD.mode === "b") { if (r.j > TD.day) return bad("هذا التاريخ لم يأت بعد."); TD.birth = { cal, y, m, d, name: f.name.value.trim() }; mem.set("birth", TD.birth); } else TD.off = r.j - TD.day;
+  document.activeElement?.blur(); TD.pn = false; TD.i = 0; TD.dir = ""; today(); $("#td").scrollIntoView({ block: "start" });
+});
+document.addEventListener("change", (ev) => { const f = ev.target.form; if (f?.id === "tdf" && ev.target.name === "cal") { const s = f.elements.m; s.innerHTML = `<option value="">اختر</option>` + E.MON[ev.target.value].map((n, i) => `<option value="${i + 1}">${n}</option>`).join(""); } });
+// أثناء السحب يبقى مقبض الشريط في يد الزائر، ثم يستقر على سنة الحادثة
+let raf = 0; document.addEventListener("input", (ev) => {
+  if (ev.target.id !== "tds" || raf) return;
+  raf = requestAnimationFrame(() => { raf = 0; const s = $("#tds"); if (!s) return; TD.hold = true; $("#td").classList.add("fast"); TD.i = T.nearest(TD.line, Number(s.value), E.j2h(TD.day + TD.adj)); today(); TD.hold = false; });
+});
+document.addEventListener("change", (ev) => { if (ev.target.id === "tds") requestAnimationFrame(() => { ev.target.value = TD.item.e.y; }); });
 document.addEventListener("click", async (ev) => {
-  const k = ev.target.closest("[data-td]")?.dataset.td; if (!k) return; const e = TD.item.e;
-  if (k === "i-") TD.i--; if (k === "i+") TD.i++;
-  if (k[0] === "d") { TD.off = k === "d0" ? 0 : TD.off + (k === "d+" ? 1 : -1); TD.i = 0; }
-  if (k[0] === "a" && k !== "all") { TD.adj = k === "a0" ? 0 : Math.max(-2, Math.min(2, TD.adj + (k === "a-" ? -1 : 1))); mem.set("adj", TD.adj); TD.i = 0; }
-  const text = `في مثل هذا اليوم، ${evDate(e)} (${E.fmt("f", e.g)}): ${e.h}.\nالمرجع: التوفيقات الإلهامية، ص ${e.p}`;
-  if (k === "copy") return copy(text);
-  if (k === "all") { const b = $("#tda"), j = TD.day + TD.off; b.hidden = !b.hidden; const m = new Map([...T.matches(D["historical-events"], TD.j).filter((x) => x.by === "h"), ...T.matches(D["historical-events"], j)].map((x) => [x.e, 1])); b.innerHTML = b.hidden ? "" : evList([...m.keys()].sort((x, y) => x.y - y.y)); return; }
-  if (k === "img") { try { const f = new File([await T.card({ j: TD.j, item: TD.item })], "tawfiqat-today.png", { type: "image/png" }); if (navigator.canShare?.({ files: [f] })) await navigator.share({ files: [f], text }); else { X.save(f, f.name); toast("نُزّلت البطاقة"); } } catch (x) { if (x.name !== "AbortError") { console.error(x); copy(text); } } return; }
+  const k = ev.target.closest("[data-td]")?.dataset.td; if (!k) return;
+  $("#td").classList.remove("fast");
+  if (k === "i-" || k === "i+") { TD.dir = k === "i+" ? "n" : "p"; TD.i += k === "i+" ? 1 : -1; }
+  if (k === "d-" || k === "d+") return move(k === "d+" ? 1 : -1);
+  if (k === "d0") { TD.off = TD.i = 0; TD.dir = ""; }
+  if (k[0] === "m") { TD.mode = k[1]; TD.dir = ""; TD.pn = false; TD.i = 0; if (k[1] === "t") { TD.line ??= T.line(D["historical-events"]); TD.i = T.nearest(TD.line, 661, E.j2h(TD.day + TD.adj)); } }
+  if (k === "pick") { if (TD.mode === "t") { TD.mode = "d"; TD.i = 0; TD.pn = true; } else TD.pn = !TD.pn; }
+  if (k === "shut") TD.pn = false;
+  if (k === "wipe") { TD.birth = null; mem.set("birth", null); TD.pn = false; }
+  if (k === "a-" || k === "a+" || k === "a0") { TD.adj = k === "a0" ? 0 : Math.max(-2, Math.min(2, TD.adj + (k === "a-" ? -1 : 1))); mem.set("adj", TD.adj); TD.i = 0; }
+  if (k === "copy") return copy(TD.text);
+  if (k === "all") { const b = $("#tda"); b.hidden = !b.hidden; b.innerHTML = b.hidden ? "" : evList([...TD.list].sort((x, y) => x.y - y.y)); return; }
+  if (k === "img") { const text = TD.text; try { const f = new File([await T.card(TD.card)], "tawfiqat-today.png", { type: "image/png" }); if (navigator.canShare?.({ files: [f] })) await navigator.share({ files: [f], text }); else { X.save(f, f.name); toast("نُزّلت البطاقة"); } } catch (x) { if (x.name !== "AbortError") { console.error(x); copy(text); } } return; }
   today();
 });
-addEventListener("visibilitychange", () => { if (!document.hidden && TD.day !== now()) { TD.day = now(); TD.off = TD.i = 0; today(); } });
+// السحب بالإصبع: إلى اليمين للتالي كما تُقلب صفحة الكتاب العربي. تُترك حافة الشاشة لإيماءة الرجوع في iPhone
+let tp = null;
+document.addEventListener("touchstart", (ev) => { const t = ev.touches[0]; tp = ev.touches.length === 1 && t.clientX > 28 && t.clientX < innerWidth - 28 && ev.target.closest(".td") && !ev.target.closest("input,select,#tda,.pn") ? [t.clientX, t.clientY, Date.now()] : null; }, { passive: true });
+document.addEventListener("touchend", (ev) => { if (!tp) return; const t = ev.changedTouches[0], x = t.clientX - tp[0], y = t.clientY - tp[1], q = Date.now() - tp[2]; tp = null; if (Math.abs(x) < 50 || Math.abs(x) < 1.8 * Math.abs(y) || q > 900 || (TD.mode === "b" && !birthJ())) return; $("#td").classList.remove("fast"); move(x > 0 ? 1 : -1); }, { passive: true });
+addEventListener("visibilitychange", () => { if (!document.hidden && TD.day !== now()) { TD.day = now(); if (TD.mode === "d") TD.off = TD.i = 0; today(); } });
 let tw = innerWidth < 700; addEventListener("resize", () => { if (tw !== innerWidth < 700) { tw = !tw; today(); } });
 
 /* ---------- قائمة الحوادث ---------- */
@@ -263,7 +330,7 @@ V.sources = () => {
   need(el, ["sources", "extraction-review", "historical-events"], () => {
     const s = D.sources, R = D["extraction-review"], ev = D["historical-events"], n = (k) => R.filter((r) => r.kind === k).length;
     el.innerHTML = `<div><h1>الكتاب والتوثيق</h1><p>${esc(s.book.title)}، ${esc(s.book.author)}. ${esc(s.book.edition)}</p></div>
-    <div class="two"><div><h2>كيف قُرئت الجداول</h2><p>${esc(s.method.tables)}</p></div><div><h2>ما نوع تقويم الكتاب</h2><p>${esc(s.method.calendar)}</p></div><div><h2>التوقيعات</h2><p>${esc(s.method.events)}</p></div><div><h2>الحقوق</h2><p>${esc(s.rights)}</p></div></div>
+    <div class="two"><div><h2>كيف قُرئت الجداول</h2><p>${esc(s.method.tables)}</p></div><div><h2>ما نوع تقويم الكتاب</h2><p>${esc(s.method.calendar)}</p></div><div><h2>التوقيعات</h2><p>${esc(s.method.events)}</p></div><div><h2>مشهد «في مثل هذا اليوم»</h2><p>الحوادث وتواريخها من الكتاب، وعناوينها القصيرة صياغة حديثة. أسماء العصور وألوان السماء والمباني من إعداد الموقع، وشكل القمر محسوب من يوم الشهر.</p></div><div><h2>الحقوق</h2><p>${esc(s.rights)}</p></div></div>
     <div class="note"><h2>نسختك من الكتاب</h2><p>اختر ملف PDF مرة واحدة ليفتح زر «صفحة الكتاب» الصفحة المقصودة. يبقى الملف على جهازك ولا يُرفع إلى أي مكان.</p><div class="row" id="bk"></div></div>
     <div><h2>قائمة المراجعة</h2><p class="mute">${n("misprint")} خانة خالفت بقية صفها، و${n("missing")} خانة ساقطة، و${n("unclear")} خانات غير واضحة في المسح، من 72,000 خانة. وفي التوقيعات ${nf(ev.filter((e) => !e.v).length)} نصًا ينتظر المراجعة بالعين.</p><div class="scroll"><table><thead><tr><th>السنة والشهر</th><th>الملاحظة</th><th>الصفحة</th></tr></thead><tbody>${R.map((r) => `<tr><td>${E.H[r.m - 1]} ${r.y}</td><td>${esc(revText(r))}</td><td><button class="lk" data-page="${r.p}">${r.p}</button></td></tr>`).join("")}</tbody></table></div></div>
     <div><h2>للمقارنة</h2><ul>${s.links.map((l) => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.name)}</a>: ${esc(l.use)}</li>`).join("")}</ul></div>`;
