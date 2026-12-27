@@ -1,6 +1,7 @@
 import * as E from "./engine.js";
 import * as X from "./export.js";
 import * as B from "./book.js";
+import * as T from "./today.js";
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -42,7 +43,7 @@ let S = mem.get("last", { cal: "h", y: 1, m: 1, d: 1 }), cur = null;
 const V = {};
 V.convert = () => {
   const el = $("#v-convert");
-  el.innerHTML = `<h1>حوّل تاريخًا</h1>
+  el.innerHTML = `<div id="td"></div><h1>حوّل تاريخًا</h1>
   <form class="conv noprint" id="cf"><div class="big"><input id="ct" autocomplete="off" enterkeyhint="search" placeholder="12 ربيع الأول سنة 11 هجرية" aria-label="اكتب التاريخ بالعربية أو بالأرقام"><button class="b p">حوّل</button></div>
     <div class="row" role="radiogroup" aria-label="تقويم الإدخال" id="cc">${["h", "f", "c", "j", "g"].map((k) => `<button type="button" class="b" role="radio" data-cal="${k}">${E.CAL[k]}</button>`).join("")}</div>
     <div class="dmy" id="dmy"></div><p class="mute">اترك اليوم فارغًا لتحويل شهر كامل، أو اختر «كل السنة». «إفرنكي» هو تاريخ الكتاب: يولياني حتى شعبان 990هـ، ثم غريغوري.</p></form>
@@ -50,7 +51,7 @@ V.convert = () => {
   $("#cf").onsubmit = (e) => { e.preventDefault(); const t = $("#ct").value.trim(); if (t) { const p = E.parse(t, S.cal); if (p.err) return fail(p.err); set(p, true); $("#ct").value = ""; } else show(true); };
   $("#cc").onclick = (e) => { const k = e.target.dataset?.cal; if (!k) return; const r = cur && !cur.err ? E.from(k, cur.a) : { y: S.y, m: 1, d: 1 }; set({ cal: k, y: r.y, m: S.m ? r.m : null, d: S.d ? r.d : null }); };
   need($("#cr"), ["calendar-data", "extraction-review"], () => set(S)); hist();
-  load("historical-events").then(() => cur && dayEvents()).catch(() => {});
+  load("historical-events").then(() => { today(); cur && dayEvents(); }).catch(() => $("#td").remove());
 };
 const fail = (m) => { const e = $("#ce"); e.textContent = m; e.hidden = false; };
 function set(p, keep) {
@@ -99,6 +100,39 @@ $("#v-convert").addEventListener("click", (e) => {
   if (k === "share") navigator.share ? navigator.share({ title: "التوفيقات الإلهامية", text: summary() }).catch(() => {}) : copy(summary());
   if (k === "fav") { const l = label(), f = mem.get("fav", []); mem.set("fav", f.some((x) => x.k === l) ? f.filter((x) => x.k !== l) : [{ ...S, k: l }, ...f].slice(0, 40)); show(); hist(); }
 });
+
+/* ---------- في مثل هذا اليوم ---------- */
+const now = () => { const d = new Date(); return E.greg2j(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
+let TD = { off: 0, i: 0, adj: mem.get("adj", 0), day: now() };
+function today() {
+  const el = $("#td"); if (!el || !D["historical-events"]) return;
+  // المطابقة الهجرية تتبع تعديل المستخدم لرؤية الهلال، والميلادية تتبع اليوم نفسه
+  const j = TD.day + TD.off, hj = j + TD.adj, L = D["historical-events"], h = E.j2h(hj), g = E.j2greg(j);
+  let R = [...T.matches(L, hj).filter((x) => x.by === "h"), ...T.matches(L, j).filter((x) => x.e.g.m === g.m && x.e.g.d === g.d && !(x.e.m === h.m && x.e.d === h.d)).map((x) => ({ ...x, by: "f" }))], all = R.length, near = 0;
+  R = R.filter((x) => x.e.h); if (!R.length) { const p = T.pick(L, hj); R = p.list; near = p.off; }
+  if (!R.length) return el.remove();
+  TD.i = ((TD.i % R.length) + R.length) % R.length; TD.item = R[TD.i]; TD.j = hj;
+  const { e, by } = TD.item, ago = by === "h" ? h.y - e.y : g.y - e.g.y, title = TD.off === 0 ? "في مثل هذا اليوم" : TD.off === 1 ? "في مثل يوم غد" : TD.off === -1 ? "في مثل يوم أمس" : "في مثل يوم";
+  el.className = "td"; el.setAttribute("role", "region"); el.setAttribute("aria-label", "في مثل هذا اليوم");
+  el.innerHTML = `${T.scene(h.d, innerWidth < 700 ? 620 : 1200, innerWidth < 700 ? 900 : 640)}<div class="tx"><p class="ti">${title}</p><p class="dt"><b>${h.d} ${E.H[h.m - 1]} ${h.y}هـ</b><span>${E.W[E.wd(j)]} ${E.fmt("g", g)}، ${E.fmt("c", E.j2c(j))}</span></p>
+  <div class="hl" aria-live="polite"><p class="yr2">${near ? `أقرب حادثة: ${e.d} ${E.H[e.m - 1]}، ` : ""}سنة ${e.y}هـ / ${e.g.y}م</p><h2>${esc(e.h)}</h2><p class="ag">${ago > 0 ? `منذ ${nf(ago)} سنة ${by === "h" ? "هجرية" : "ميلادية"}` : ""}${near ? "" : by === "h" ? `، يوافق ${h.d} ${E.H[h.m - 1]}` : `، يوافق ${g.d} ${E.F[g.m - 1]}`}</p></div>
+  <details><summary>نص الكتاب</summary><p class="bk">${esc(e.t)}</p><p class="sm">${e.v ? "روجع على الصورة." : "النص قراءة آلية قد تخطئ في كلمات، والعنوان صياغة حديثة له."} <button data-page="${e.p}">ص ${e.p}</button></p></details>
+  <div class="ct">${R.length > 1 ? `<button data-td="i-" aria-label="الحادثة السابقة">‹</button><span class="num">${TD.i + 1} من ${R.length}</span><button data-td="i+" aria-label="الحادثة التالية">›</button>` : ""}<button data-td="d-">أمس</button>${TD.off ? `<button data-td="d0">اليوم</button>` : ""}<button data-td="d+">غدًا</button><button class="g" data-td="${framed ? "copy" : "img"}">${framed ? "نسخ" : "شارك بطاقة"}</button>${all > R.length && !near ? `<button data-td="all">كل حوادث اليوم (${all})</button>` : ""}</div>
+  <p class="sm">هلالك مختلف؟ <button data-td="a-">قدّم الهجري يومًا</button> <button data-td="a+">أخّره يومًا</button>${TD.adj ? ` <button data-td="a0">إلغاء التعديل (${TD.adj > 0 ? "+" : "−"}${Math.abs(TD.adj)})</button>` : ""}</p><div id="tda" hidden></div></div>`;
+}
+document.addEventListener("click", async (ev) => {
+  const k = ev.target.closest("[data-td]")?.dataset.td; if (!k) return; const e = TD.item.e;
+  if (k === "i-") TD.i--; if (k === "i+") TD.i++;
+  if (k[0] === "d") { TD.off = k === "d0" ? 0 : TD.off + (k === "d+" ? 1 : -1); TD.i = 0; }
+  if (k[0] === "a" && k !== "all") { TD.adj = k === "a0" ? 0 : Math.max(-2, Math.min(2, TD.adj + (k === "a-" ? -1 : 1))); mem.set("adj", TD.adj); TD.i = 0; }
+  const text = `في مثل هذا اليوم، ${evDate(e)} (${E.fmt("f", e.g)}): ${e.h}.\nالمرجع: التوفيقات الإلهامية، ص ${e.p}`;
+  if (k === "copy") return copy(text);
+  if (k === "all") { const b = $("#tda"), j = TD.day + TD.off; b.hidden = !b.hidden; const m = new Map([...T.matches(D["historical-events"], TD.j).filter((x) => x.by === "h"), ...T.matches(D["historical-events"], j)].map((x) => [x.e, 1])); b.innerHTML = b.hidden ? "" : evList([...m.keys()].sort((x, y) => x.y - y.y)); return; }
+  if (k === "img") { try { const f = new File([await T.card({ j: TD.j, item: TD.item })], "tawfiqat-today.png", { type: "image/png" }); if (navigator.canShare?.({ files: [f] })) await navigator.share({ files: [f], text }); else { X.save(f, f.name); toast("نُزّلت البطاقة"); } } catch (x) { if (x.name !== "AbortError") { console.error(x); copy(text); } } return; }
+  today();
+});
+addEventListener("visibilitychange", () => { if (!document.hidden && TD.day !== now()) { TD.day = now(); TD.off = TD.i = 0; today(); } });
+let tw = innerWidth < 700; addEventListener("resize", () => { if (tw !== innerWidth < 700) { tw = !tw; today(); } });
 
 /* ---------- قائمة الحوادث ---------- */
 const TYPES = { death: "وفيات", birth: "مواليد", war: "معارك وفتوح", rule: "حكم وولاية", build: "عمارة ومدن", sci: "علوم واختراع", dis: "كوارث وأوبئة", treaty: "معاهدات", eco: "مال وأسعار", egypt: "تاريخ مصر", euro: "أوروبا والعالم" };

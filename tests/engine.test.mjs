@@ -47,3 +47,11 @@ test("قراءة النص العربي", () => {
 });
 test("الفترات", () => { const a = E.h2j(1, 1, 1), b = E.h2j(11, 3, 12), d = E.diff("h", a, b); assert.deepEqual([d.y, d.m, d.d], [10, 2, 11]); assert.equal(d.days, b - a); });
 test("النيل: لا أصفار مكان المفقود", () => { const n = load("nile-flood-data.json"); assert.equal(n.length, 1309); for (const r of n) if (r.d !== null) assert.ok(r.d >= 11 && r.d <= 26, String(r.y)); assert.ok(n.filter((r) => r.d === null).every((r) => r.s !== "ok")); assert.deepEqual([n[199].d, n[199].q], [17, 17]); });
+
+import { matches, pick } from "../js/today.js";
+test("في مثل هذا اليوم: لكل يوم حادثة لها عنوان، ومطابقتها صحيحة", () => {
+  const L = load("historical-events.json"), t = E.greg2j(2026, 12, 27); let far = 0;
+  for (let k = 0; k < 720; k++) { const j = t + k, h = E.j2h(j), f = E.j2f(j); for (const { e, by } of matches(L, j)) by === "h" ? assert.deepEqual([e.m, e.d], [h.m, h.d]) : assert.deepEqual([e.g.m, e.g.d], [f.m, f.d]); const p = pick(L, j); assert.ok(p.list.length); far = Math.max(far, Math.abs(p.off)); }
+  assert.ok(far <= 2, String(far)); assert.ok(matches(L, t).some((x) => x.e.h === "عودة الظاهر بيبرس من الشام إلى مصر"));
+  for (const e of L) if (e.d) assert.ok(e.d <= E.hLen(e.y, e.m), JSON.stringify(e));
+});
