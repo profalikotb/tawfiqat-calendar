@@ -52,6 +52,7 @@ V.convert = () => {
   $("#cf").onsubmit = (e) => { e.preventDefault(); const t = $("#ct").value.trim(); if (t) { const p = E.parse(t, S.cal); if (p.err) return fail(p.err); set(p, true); $("#ct").value = ""; } else show(true); };
   $("#cc").onclick = (e) => { const k = e.target.dataset?.cal; if (!k) return; const r = cur && !cur.err ? E.from(k, cur.a) : { y: S.y, m: 1, d: 1 }; set({ cal: k, y: r.y, m: S.m ? r.m : null, d: S.d ? r.d : null }); };
   need($("#cr"), ["calendar-data", "extraction-review"], () => set(S)); hist();
+  load("world-events").then(() => today()).catch(() => {});
   load("historical-events").then(() => { today(); cur && dayEvents(); }).catch(() => $("#td").remove());
 };
 const fail = (m) => { const e = $("#ce"); e.textContent = m; e.hidden = false; };
@@ -85,9 +86,11 @@ function others(r, h) {
     const el = $("#cot"); if (!el || cur !== r) return; const out = [], one = r.unit === "day", q = one && O.ummAlQura(r.a);
     if (q) out.push(`<p>تقويم أم القرى: <b>${E.fmt("h", q)}</b>${q.d === h.d && q.m === h.m ? "، ويوافق حساب الكتاب" : ""}.</p>`);
     for (const [y, m, w, k, b, v, p] of O.firsts(D["month-firsts"] ?? [], h.y, h.m)) out.push(`<p>${O.BOOKS[b].a.split(" (")[0]}: أول ${E.H[m - 1]} ${y}هـ <b>${E.W[w]}</b>، ${O.shift(k)}.${k && one ? ` فيكون ${h.d} ${E.H[m - 1]} على قوله ${E.W[E.wd(r.a + k)]} ${E.fmt("f", E.j2f(r.a + k))}.` : ""} <span class="mute">${O.cite(b, v, p)}</span></p>`);
-    el.innerHTML = out.length ? `<div class="note"><h3>في مصادر أخرى</h3>${out.join("")}</div>` : "";
+    const wd = D["world-events"] ? O.inYear(O.world(D["world-events"]), h.y).filter((x) => !one || !x.d || x.j !== r.a) : [], hit = one && D["world-events"] ? O.world(D["world-events"]).filter((x) => x.d && x.j === r.a) : [];
+    const wn = [...hit.map((x) => `<p><b>في هذا اليوم في العالم:</b> <a href="${O.link(x)}" target="_blank" rel="noopener">${esc(x.t)}</a></p>`), ...wd.slice(0, 3).map((x) => `<p><a href="${O.link(x)}" target="_blank" rel="noopener">${esc(x.t)}</a> <span class="mute">${x.when}</span></p>`)];
+    el.innerHTML = (wn.length ? `<div class="note" style="margin-bottom:10px"><h3>في العالم سنة ${h.y}هـ</h3>${wn.join("")}</div>` : "") + (out.length ? `<div class="note"><h3>في مصادر أخرى</h3>${out.join("")}</div>` : "");
   };
-  draw(); load("month-firsts").then(draw).catch(() => {});
+  draw(); load("month-firsts").then(draw).catch(() => {}); load("world-events").then(draw).catch(() => {});
 }
 const label = () => (S.m ? `${S.d ? S.d + " " : ""}${E.MON[S.cal][S.m - 1]} ${S.y}` : `سنة ${S.y}`) + ` ${E.SUF[S.cal]}${"jg".includes(S.cal) ? ` (${E.CAL[S.cal]})` : ""}`;
 const summary = () => { const p = (c) => (cur.a === cur.b ? E.fmt(c, E.from(c, cur.a)) : `${E.fmt(c, E.from(c, cur.a))} – ${E.fmt(c, E.from(c, cur.b))}`), h = E.j2h(cur.a), jl = cur.a < E.SWITCH, bk = E.inBook(cur.a) && E.inBook(cur.b); return [`${E.W[E.wd(cur.a)]}، ${p("h")}`, `الميلادي (${jl ? "يولياني" : "غريغوري"}): ${p("f")}`, `القبطي: ${p("c")}`, `${jl ? "الغريغوري الممتد" : "اليولياني"}: ${p(jl ? "g" : "j")}`, bk ? `المرجع: التوفيقات الإلهامية، ص ${pageOf(h.y, h.m)}` : "تاريخ محسوب رياضيًا وليس مستخرجًا من الكتاب"].join("\n"); };
@@ -154,13 +157,21 @@ function today() {
   put("pn", ask || (M === "d" && TD.pn) ? panel(M, j) : "");
   put("sl", M === "t" ? `<div class="sl"><input type="range" id="tds" min="1" max="1310" aria-label="السنة الهجرية"><span><i>1هـ</i><i>اسحب لتنتقل بين السنين</i><i>1310هـ</i></span></div>` : "");
   const rg = $("#tds"); if (rg) { if (!TD.hold) rg.value = e.y; rg.setAttribute("aria-valuetext", `سنة ${e.y} هجرية، ${A.n}`); }
-  put("ev", ask ? "" : `<div class="hl" aria-live="polite">${M === "t" ? "" : `<p class="yr2">${near ? `أقرب حادثة: ${e.d} ${E.H[e.m - 1]}، ` : ""}سنة ${e.y}هـ / ${e.g.y}م</p>`}<h2>${esc(e.h)}</h2><p class="ag">${ago}${near || M === "t" ? "" : `، يوافق ${dm}`}</p></div>${M === "b" ? age(bj) : ""}`);
+  put("ev", ask ? "" : `<div class="hl" aria-live="polite">${M === "t" ? "" : `<p class="yr2">${near ? `أقرب حادثة: ${e.d} ${E.H[e.m - 1]}، ` : ""}سنة ${e.y}هـ / ${e.g.y}م</p>`}<h2>${esc(e.h)}</h2><p class="ag">${ago}${near || M === "t" ? "" : `، يوافق ${dm}`}</p>${meanwhile(M, g, e, bj)}</div>${M === "b" ? age(bj) : ""}`);
   put("bk", ask ? "" : `<details><summary>نص الكتاب</summary><p class="bk">${esc(e.t)}</p><p class="sm">${e.v ? "روجع على الصورة." : "النص قراءة آلية قد تخطئ في كلمات، والعنوان صياغة حديثة له."} <button data-page="${e.p}">ص ${e.p}</button> <button data-oy="${e.y}">سنة ${e.y}هـ في كتب أخرى</button></p></details>`);
   const step = R.length > 1 ? `<button data-td="i-" aria-label="الحادثة السابقة">‹</button><span class="num">${TD.i + 1} من ${R.length}</span><button data-td="i+" aria-label="الحادثة التالية">›</button>` : "";
   const nav = M === "d" ? `<button data-td="d-">${TD.off ? "اليوم السابق" : "أمس"}</button>${TD.off ? `<button data-td="d0">عودة إلى اليوم</button>` : ""}<button data-td="d+">${TD.off ? "اليوم التالي" : "غدًا"}</button><button data-td="pick" aria-expanded="${TD.pn}">تاريخ آخر</button>` : M === "b" ? `<button data-td="pick">تغيير التاريخ</button>` : "";
   const alt = [-1, 1].map((k) => { const a = TD.adj + k, x = E.j2h(j + a); return Math.abs(a) > 2 ? "" : ` <button data-td="a${k < 0 ? "-" : "+"}">${x.d} ${E.H[x.m - 1]}</button>`; }).join(" أو");
   put("ct", ask ? "" : `<div class="ct">${step}${nav}<button class="g" data-td="${framed ? "copy" : "img"}">${framed ? "نسخ" : "شارك بطاقة"}</button>${all > R.length && !near ? `<button data-td="all">كل حوادث اليوم (${all})</button>` : ""}</div>${close ? `<p class="sm">إن خالف هلال بلدك، فاختر تاريخ ${TD.off ? "هذا اليوم" : "اليوم"}:${alt}${TD.adj ? ` <button data-td="a0">حساب الكتاب</button>` : ""}${(() => { const q = O.ummAlQura(j); return q ? `<br>في تقويم أم القرى: ${q.d} ${E.H[q.m - 1]}.` : ""; })()}</p>` : ""}`);
   $("#tda").hidden = true;
+}
+// سطر «وفي العالم»: اليوم نفسه من السنة، أو الأقرب زمنًا إلى الحادثة المعروضة
+function meanwhile(M, g, e, bj) {
+  if (!D["world-events"]) return ""; const W = O.world(D["world-events"]), a = (x) => `<a href="${O.link(x)}" target="_blank" rel="noopener">${esc(x.t)}</a>`, out = [];
+  if (M !== "t") { const s = O.sameDay(W, g); if (s.length) out.push(`<b>وفي ${g.d} ${E.F[g.m - 1]} في العالم:</b> ${s.map((x) => `${a(x)} (${x.y}م)`).join("، ")}`); }
+  if (M === "b") { const y = W.filter((x) => x.y === g.y && !(x.d === g.d && x.m === g.m)); if (y.length) out.push(`<b>وفي سنة الميلاد:</b> ${y.map((x) => `${a(x)} (${x.when})`).join("، ")}`); }
+  if (M === "t" || !out.length) { const x = O.near(W, E.h2j(e.y, e.m, e.d), 60); if (x) { const n = x.h.y - e.y; out.push(`<b>${M === "t" ? "وفي العالم" : "وفي العالم زمن هذه الحادثة"}${n === 0 ? " في السنة نفسها" : ` ${n > 0 ? "بعدها" : "قبلها"} بـ${Math.abs(n) > 2 ? " " : ""}${cnt(Math.abs(n), ["سنة", "سنتين", "سنوات", "سنة", "سنة"])}`}:</b> ${a(x)} (${x.when})`); } }
+  return out.map((x) => `<p class="wl">${x}</p>`).join("");
 }
 const panel = (M, j) => {
   const b = TD.birth, v = M === "b" ? b ?? { cal: "g", y: "", m: null, d: "" } : { cal: "g", ...E.j2greg(j) }, sel = (c) => E.MON[c].map((n, i) => `<option value="${i + 1}"${i + 1 === v.m ? " selected" : ""}>${n}</option>`).join("");
@@ -233,11 +244,17 @@ V.year = () => {
     <table class="yr"><thead><tr><th>الشهر</th><th>أوله</th><th>الإفرنكي</th><th>القبطي</th><th>أيامه</th><th class="pg">الصفحة</th></tr></thead><tbody>${E.H.map((n, i) => { const j = E.h2j(Y, i + 1), bad = R.some((r) => r.m === i + 1); return `<tr class="mon" data-m="${i + 1}"><td><button class="lk" aria-expanded="false">${n}</button>${bad ? ` <span class="tag no">تصويب</span>` : ""}</td><td>${E.W[E.wd(j)]}</td><td class="num">${E.fmt("f", E.j2f(j)).slice(0, -2)}</td><td class="num">${E.fmt("c", E.j2c(j)).slice(0, -2)}</td><td class="num">${E.hLen(Y, i + 1)}</td><td class="pg num">${bk ? pageOf(Y, i + 1) : "–"}</td></tr>`; }).join("")}</tbody></table>
     ${R.length ? `<div class="note w"><h3>خانات خالفت بقية صفها في الكتاب</h3><ul>${R.map((r) => `<li>${E.H[r.m - 1]}: ${esc(revText(r))}</li>`).join("")}</ul></div>` : ""}
     ${N ? `<p class="note">غاية فيضان النيل بمقياس الروضة: <b>${nileText(N)}</b></p>` : ""}
-    <div><h2>حوادث السنة</h2>${ev.length ? evList(ev) : `<p class="mute">${Y > 1310 && bk ? "وقف المؤلف بتوقيعاته عند سنة 1310هـ. وما بعدها في المطبوع من تأليف د. محمد عمارة، ولم يُنقل هنا لأن حقوقه محفوظة." : "لم يذكر الكتاب حادثة لهذه السنة، أو لم تُقرأ آليًا. راجع الصفحة."}</p>`}</div><div id="yo"></div>`;
-    yearOthers();
+    <div><h2>حوادث السنة</h2>${ev.length ? evList(ev) : `<p class="mute">${Y > 1310 && bk ? "وقف المؤلف بتوقيعاته عند سنة 1310هـ. وما بعدها في المطبوع من تأليف د. محمد عمارة، ولم يُنقل هنا لأن حقوقه محفوظة." : "لم يذكر الكتاب حادثة لهذه السنة، أو لم تُقرأ آليًا. راجع الصفحة."}</p>`}</div><div id="yw"></div><div id="yo"></div>`;
+    yearOthers(); yearWorld();
     $("#yf").onsubmit = (e) => { e.preventDefault(); const y = int($("#yy")); if (!(y >= 1 && y <= 9000)) { $("#ye").textContent = "اكتب سنة هجرية بين 1 و9000."; $("#ye").hidden = false; return; } openYear(y); };
   });
 };
+const worldLi = (x, n = 0) => `<li><span class="m"><b>${x.when}</b><span>${x.d ? E.fmt("h", x.h).replace(" هـ", "هـ") : `نحو ${x.h.y}هـ`}</span>${n ? `<span class="tag">${n > 0 ? "بعدها" : "قبلها"} بـ${Math.abs(n) > 2 ? " " : ""}${cnt(Math.abs(n), ["سنة", "سنتين", "سنوات", "سنة", "سنة"])}</span>` : ""}<a href="${O.link(x)}" target="_blank" rel="noopener">ويكيبيديا</a></span><p>${esc(x.t)}</p></li>`;
+async function yearWorld() {
+  const y = Y; try { await load("world-events"); } catch { return; } const el = $("#yw"); if (!el || y !== Y) return;
+  const W = O.world(D["world-events"]), L = O.inYear(W, y), N = L.length ? [] : [W.findLast((x) => x.h.y < y), W.find((x) => x.h.y > y)].filter((x) => x && Math.abs(x.h.y - y) <= 100);
+  if (L.length || N.length) el.innerHTML = `<h2>${L.length ? "في العالم في السنة نفسها" : "أقرب الحوادث في العالم"}</h2><ul class="ev">${[...L.map((x) => worldLi(x)), ...N.map((x) => worldLi(x, x.h.y - y))].join("")}</ul>`;
+}
 async function yearOthers() {
   const y = Y; try { await Promise.all(["annals", "month-firsts"].map(load)); } catch { return; }
   const el = $("#yo"), A = D.annals[y]; if (!el || y !== Y) return; const F = O.firsts(D["month-firsts"], y);
@@ -275,25 +292,28 @@ $("#v-events").addEventListener("click", (e) => { if (e.target.closest("[data-mo
 /* ---------- الخط الزمني ---------- */
 let Z = { lvl: 100, at: 1, t: "", ord: "h" };
 const isW = (e) => e.k.includes("euro");
-V.timeline = () => { const el = $("#v-timeline"); el.innerHTML = `<h1>الخط الزمني</h1><p class="mute">يُحمَّل…</p>`; need(el, ["historical-events"], tlDraw); };
+V.timeline = () => { const el = $("#v-timeline"); el.innerHTML = `<h1>الخط الزمني</h1><p class="mute">يُحمَّل…</p>`; need(el, ["historical-events", "world-events"], tlDraw); };
 function tlDraw() {
   const el = $("#v-timeline"), A = D["historical-events"].filter((e) => !Z.t || e.k.includes(Z.t));
   const rng = (a, b) => (Z.ord === "h" ? `${a}–${b}هـ` : `${E.j2f(E.h2j(a)).y}–${E.j2f(E.h2j(b + 1) - 1).y}م`), step = Z.lvl;
-  let body;
-  if (step > 1) {
+  let body; const W = O.world(D["world-events"]);
+  if (step === 0) { // عمودان متوازيان في قرن واحد: عناوين الكتاب والعالم على خط زمني واحد
+    const to = Math.min(1310, Z.at + 99), a = T.line(D["historical-events"]).filter((e) => e.y >= Z.at && e.y <= to).map((e) => ({ j: E.h2j(e.y, e.m, e.d), y: e.y, html: `<button class="lk" data-oy="${e.y}">${e.y}هـ / ${e.g.y}م</button><p>${esc(e.h)}</p>` })), b = W.filter((x) => x.h.y >= Z.at && x.h.y <= to).map((x) => ({ j: x.j, w: 1, y: x.h.y, html: `<a href="${O.link(x)}" target="_blank" rel="noopener">${x.h.y}هـ / ${x.y}م</a><p>${esc(x.t)}</p>` }));
+    body = `<h2>${rng(Z.at, to)}</h2><div class="px"><h3>في الكتاب</h3><h3>في العالم</h3>${[...a, ...b].sort((x, y) => x.j - y.j).map((x) => `<div class="${x.w ? "w" : "k"}">${x.html}</div>`).join("")}</div><p class="mute">العمود الأول: حوادث الكتاب ذات العناوين واليوم المعروف. الثاني: أبرز حوادث العالم من خارج الكتاب.</p>`;
+  } else if (step > 1) {
     const from = step === 100 ? 1 : Z.at, to = step === 100 ? 1310 : Math.min(1310, Z.at + 99), R = []; for (let y = from; y <= to; y += step) { const b = Math.min(1310, y + step - 1); R.push([y, b, A.filter((e) => e.y >= y && e.y <= b).length]); }
     const mx = Math.max(1, ...R.map((r) => r[2])); body = `<p class="mute">عدد الحوادث في كل ${step === 100 ? "قرن" : step + " سنة"}. اختر فترة لتقترب منها.</p><div class="bars">${R.map(([a, b, n]) => `<button data-zoom="${a}"><span class="num">${rng(a, b)}</span><i style="width:${(n / mx) * 100}%"></i><b class="num">${n}</b></button>`).join("")}</div>`;
   } else {
     const to = Math.min(1310, Z.at + 9), L = A.filter((e) => e.y >= Z.at && e.y <= to);
-    body = `<h2>${rng(Z.at, to)}</h2><div class="two"><div><h3>مصر والعالم الإسلامي</h3>${evList(L.filter((e) => !isW(e)))}</div><div><h3>أوروبا وبقية العالم في الوقت نفسه</h3>${evList(L.filter(isW)) || ""}</div></div><p class="mute">التوزيع بين العمودين آلي بحسب الأسماء الواردة في النص.</p>`;
+    body = `<h2>${rng(Z.at, to)}</h2><div class="two"><div><h3>مصر والعالم الإسلامي</h3>${evList(L.filter((e) => !isW(e)))}</div><div><h3>أوروبا وبقية العالم في الوقت نفسه</h3>${((x) => (x.length ? `<p class="mute">من خارج الكتاب:</p><ul class="ev">${x.map((q) => worldLi(q)).join("")}</ul><p class="mute">من الكتاب:</p>` : ""))(W.filter((x) => x.h.y >= Z.at && x.h.y <= to))}${evList(L.filter(isW)) || ""}</div></div><p class="mute">التوزيع بين العمودين آلي بحسب الأسماء الواردة في النص.</p>`;
   }
-  el.innerHTML = `<h1>الخط الزمني</h1><div class="row end noprint"><div class="row" role="radiogroup" aria-label="مستوى التكبير">${[[100, "قرون"], [10, "عقود"], [1, "سنوات"]].map(([k, n]) => `<button class="b" role="radio" aria-checked="${Z.lvl === k}" data-lvl="${k}">${n}</button>`).join("")}</div><label style="flex:0 1 180px">النوع<select id="zt"><option value="">الكل</option>${Object.entries(TYPES).map(([k, n]) => `<option value="${k}"${Z.t === k ? " selected" : ""}>${n}</option>`).join("")}</select></label><label style="flex:0 1 150px">التأريخ<select id="zo"><option value="h">هجري</option><option value="g"${Z.ord === "g" ? " selected" : ""}>ميلادي</option></select></label>
+  el.innerHTML = `<h1>الخط الزمني</h1><div class="row end noprint"><div class="row" role="radiogroup" aria-label="مستوى التكبير">${[[0, "الكتاب والعالم"], [100, "قرون"], [10, "عقود"], [1, "سنوات"]].map(([k, n]) => `<button class="b" role="radio" aria-checked="${Z.lvl === k}" data-lvl="${k}">${n}</button>`).join("")}</div><label style="flex:0 1 180px">النوع<select id="zt"><option value="">الكل</option>${Object.entries(TYPES).map(([k, n]) => `<option value="${k}"${Z.t === k ? " selected" : ""}>${n}</option>`).join("")}</select></label><label style="flex:0 1 150px">التأريخ<select id="zo"><option value="h">هجري</option><option value="g"${Z.ord === "g" ? " selected" : ""}>ميلادي</option></select></label>
   <form class="row" id="zf"><label style="flex:0 1 140px">اذهب إلى سنة<input id="zy" inputmode="numeric" placeholder="${Z.ord === "h" ? "656" : "1258"}"></label><button class="b p" style="align-self:end">اذهب</button></form></div>
   ${step < 100 ? `<div class="row noprint"><button class="b" data-mv="-1">الأقدم</button><button class="b" data-mv="1">الأحدث</button></div>` : ""}${body}`;
   $("#zt").onchange = (e) => { Z.t = e.target.value; tlDraw(); }; $("#zo").onchange = (e) => { Z.ord = e.target.value; tlDraw(); };
-  $("#zf").onsubmit = (e) => { e.preventDefault(); let y = int($("#zy")); if (!y) return; if (Z.ord === "g") y = E.j2h(E.f2j(y, 7, 1)).y; if (y < 1 || y > 1310) return toast("حوادث المؤلف من 1 إلى 1310هـ (622–1893م)"); Z.lvl = 1; Z.at = Math.min(1301, y); tlDraw(); };
+  $("#zf").onsubmit = (e) => { e.preventDefault(); let y = int($("#zy")); if (!y) return; if (Z.ord === "g") y = E.j2h(E.f2j(y, 7, 1)).y; if (y < 1 || y > 1310) return toast("حوادث المؤلف من 1 إلى 1310هـ (622–1893م)"); if (Z.lvl === 0) Z.at = Math.floor((y - 1) / 100) * 100 + 1; else { Z.lvl = 1; Z.at = Math.min(1301, y); } tlDraw(); };
 }
-$("#v-timeline").addEventListener("click", (e) => { const t = e.target.closest("button"); if (!t) return; if (t.dataset.lvl) { Z.lvl = Number(t.dataset.lvl); if (Z.lvl > 1) Z.at = Math.floor((Z.at - 1) / 100) * 100 + 1; } else if (t.dataset.zoom) { Z.at = Number(t.dataset.zoom); Z.lvl = Z.lvl === 100 ? 10 : 1; } else if (t.dataset.mv) { const s = Z.lvl === 1 ? 10 : 100; Z.at = Math.max(1, Math.min(1301, Z.at + s * t.dataset.mv)); } else return; tlDraw(); scrollTo(0, 0); });
+$("#v-timeline").addEventListener("click", (e) => { const t = e.target.closest("button"); if (!t) return; if (t.dataset.lvl) { Z.lvl = Number(t.dataset.lvl); if (Z.lvl !== 1) Z.at = Math.floor((Z.at - 1) / 100) * 100 + 1; } else if (t.dataset.zoom) { Z.at = Number(t.dataset.zoom); Z.lvl = Z.lvl === 100 ? 10 : 1; } else if (t.dataset.mv) { const s = Z.lvl === 1 ? 10 : 100; Z.at = Math.max(1, Math.min(1301, Z.at + s * t.dataset.mv)); } else return; tlDraw(); scrollTo(0, 0); });
 
 /* ---------- أدوات الباحث ---------- */
 const KIND = { gap: ["المدة بين تاريخين", "من", "إلى", "المدة"], age: ["العمر عند الوفاة", "تاريخ الميلاد", "تاريخ الوفاة", "العمر"], reign: ["مدة الحكم", "تولى في", "انتهى حكمه في", "مدة الحكم"] };
@@ -354,7 +374,7 @@ V.sources = () => {
     el.innerHTML = `<div><h1>الكتاب والتوثيق</h1><p>${esc(s.book.title)}، ${esc(s.book.author)}. ${esc(s.book.edition)}</p></div>
     <div class="two"><div><h2>كيف قُرئت الجداول</h2><p>${esc(s.method.tables)}</p></div><div><h2>ما نوع تقويم الكتاب</h2><p>${esc(s.method.calendar)}</p></div><div><h2>التوقيعات</h2><p>${esc(s.method.events)}</p></div><div><h2>مشهد «في مثل هذا اليوم»</h2><p>الحوادث وتواريخها من الكتاب، وعناوينها القصيرة صياغة حديثة. أسماء العصور وألوان السماء والمباني من إعداد الموقع، وشكل القمر محسوب من يوم الشهر.</p></div><div><h2>الحقوق</h2><p>${esc(s.rights)}</p></div></div>
     <div><h2>مصادر أخرى بجانب الكتاب</h2><p>تُعرض منفصلة ولا تغيّر جداول الكتاب ولا نصوصه.</p><div class="scroll"><table><thead><tr><th>المصدر</th><th>يغطي</th><th>فائدته</th></tr></thead><tbody>${Object.values(O.BOOKS).map((b) => `<tr><td><a href="https://shamela.ws/book/${b.id}" target="_blank" rel="noopener">${b.n}</a><br>${b.a}</td><td>${b.r}</td><td>${b.s}</td></tr>`).join("")}<tr><td>تقويم أم القرى</td><td>1300–1500هـ</td><td>التقويم الرسمي في السعودية، من مكتبة التواريخ في المتصفح</td></tr></tbody></table></div>
-    <p id="ofs"></p><p class="mute">نصوص الحوليات الرقمية من <a href="https://github.com/OpenITI" target="_blank" rel="noopener">مدونة OpenITI</a> برخصة <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.ar" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>: النسبة إلى المصدر، ولا استعمال تجاري، والترخيص بالمثل. وتخضع ملفات <span dir="ltr">annals.json</span> و<span dir="ltr">month-firsts.json</span> المستخرجة منها للرخصة نفسها.</p></div>
+    <p id="ofs"></p><p><b>حوادث العالم:</b> ${D["world-events"]?.length ?? 167} حادثة اختارها الموقع من خارج الكتاب وصاغ عناوينها. قوبل كل تاريخ على حدة بصفحات الأيام في ويكيبيديا اليابانية (<a href="https://github.com/geocol/data-days" target="_blank" rel="noopener">data-days</a>) أو بصفحة الحادثة في ويكيبيديا الإنجليزية. وما اختلف المصدران في يومه أُثبت بشهره أو سنته فقط. والاختيار لا يدعي الشمول.</p><p class="mute">نصوص الحوليات الرقمية من <a href="https://github.com/OpenITI" target="_blank" rel="noopener">مدونة OpenITI</a> برخصة <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.ar" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>: النسبة إلى المصدر، ولا استعمال تجاري، والترخيص بالمثل. وتخضع ملفات <span dir="ltr">annals.json</span> و<span dir="ltr">month-firsts.json</span> المستخرجة منها للرخصة نفسها.</p></div>
     <div class="note"><h2>نسختك من الكتاب</h2><p>اختر ملف PDF مرة واحدة ليفتح زر «صفحة الكتاب» الصفحة المقصودة. يبقى الملف على جهازك ولا يُرفع إلى أي مكان.</p><div class="row" id="bk"></div></div>
     <div><h2>قائمة المراجعة</h2><p class="mute">${n("misprint")} خانة خالفت بقية صفها، و${n("missing")} خانة ساقطة، و${n("unclear")} خانات غير واضحة في المسح، من 72,000 خانة. وفي التوقيعات ${nf(ev.filter((e) => !e.v).length)} نصًا ينتظر المراجعة بالعين.</p><div class="scroll"><table><thead><tr><th>السنة والشهر</th><th>الملاحظة</th><th>الصفحة</th></tr></thead><tbody>${R.map((r) => `<tr><td>${E.H[r.m - 1]} ${r.y}</td><td>${esc(revText(r))}</td><td><button class="lk" data-page="${r.p}">${r.p}</button></td></tr>`).join("")}</tbody></table></div></div>
     <div><h2>للمقارنة</h2><ul>${s.links.map((l) => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.name)}</a>: ${esc(l.use)}</li>`).join("")}</ul></div>`;

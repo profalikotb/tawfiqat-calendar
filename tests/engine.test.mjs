@@ -66,3 +66,9 @@ test("المصادر الأخرى: أم القرى وأوائل الشهور و�
   for (const [y, m, w, k, b] of load("month-firsts.json")) { assert.equal(E.wd(E.h2j(y, m) + k), w); assert.ok(Math.abs(k) <= 2 && BOOKS[b]); }
   const A = load("annals.json"); assert.ok(Object.keys(A).length > 900); for (const y in A) for (const b in A[y]) { const [lo, hi] = BOOKS[b].r.match(/\d+/g).map(Number); assert.ok(y >= lo && y <= hi, b + y); }
 });
+import { world, sameDay, inYear } from "../js/others.js";
+test("حوادث العالم: تواريخ صحيحة ومطابقة لليوم والسنة", () => {
+  const W = world(load("world-events.json")); assert.ok(W.length > 160);
+  for (const e of W) if (e.d) { const g = e.j >= E.greg2j(1582, 10, 15) && !load("world-events.json").find((r) => r[4] === e.t)[3] ? E.j2greg(e.j) : E.j2jul(e.j); assert.deepEqual([g.y, g.m, g.d], [e.y, e.m, e.d]); }
+  assert.equal(new Set(W.map((e) => e.t)).size, W.length); assert.ok(sameDay(W, { m: 12, d: 27 }).some((e) => e.y === 1831)); assert.equal(E.W[E.wd(W.find((e) => e.y === 1492 && e.d).j)], "الجمعة"); assert.ok(inYear(W, 857).some((e) => e.y === 1453));
+});

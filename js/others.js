@@ -19,3 +19,14 @@ export function ummAlQura(j) { if (!sure || j < E.greg2j(1882, 11, 12) || j > E.
 export const firsts = (L, y, m) => L.filter((r) => r[0] === y && (!m || r[1] === m));
 export const shift = (k) => (k === 0 ? "يوافق حساب الكتاب" : `${k > 0 ? "بعد" : "قبل"} حساب الكتاب ${Math.abs(k) === 1 ? "بيوم" : "بيومين"}`);
 export const cite = (k, v, p) => `${BOOKS[k].c ?? BOOKS[k].n} ${v}/${p}`;
+
+/* ---------- في العالم ---------- */
+const FM = E.F;
+/** يجهّز سجل العالم: j يوم الحادثة، أو منتصف شهرها أو سنتها إن لم يُعرف اليوم */
+export const world = (L) => (L.w ??= L.map(([y, m, d, jul, t, k, wiki]) => { const j = (jul ? E.jul2j : E.greg2j)(y, m || 7, d || (m ? 15 : 1)); return { y, m, d, t, k, wiki, j, h: E.j2h(j), when: `${d ? d + " " : ""}${m ? FM[m - 1] + " " : ""}${y}م` }; }).sort((a, b) => a.j - b.j));
+export const inYear = (W, y) => W.filter((e) => e.h.y === y);
+/** ما وقع في اليوم نفسه من السنة الميلادية */
+export const sameDay = (W, g) => W.filter((e) => e.d === g.d && e.m === g.m);
+/** أقرب حادثة عالمية إلى يوم، في حدود عدد من السنين */
+export const near = (W, j, max = 5) => { let b = null; for (const e of W) if (!b || Math.abs(e.j - j) < Math.abs(b.j - j)) b = e; return b && Math.abs(b.j - j) <= max * 354.4 ? b : null; };
+export const link = (e) => `https://en.wikipedia.org/wiki/${encodeURIComponent(e.wiki)}`;
