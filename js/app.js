@@ -4,6 +4,7 @@ import * as B from "./book.js";
 import * as T from "./today.js";
 import * as O from "./others.js";
 import * as Rd from "./reader.js";
+import { VOL, place } from "./shakir-index.js";
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -240,7 +241,7 @@ V.year = () => {
   need(el, ["calendar-data", "extraction-review", "historical-events", "nile-flood-data"], () => {
     const bk = Y >= 1 && Y <= 1500, a = E.h2j(Y), b = E.h2j(Y + 1) - 1, N = D["nile-flood-data"][Y - 1], ev = D["historical-events"].filter((e) => e.y === Y), R = bk ? D["extraction-review"].filter((r) => r.y === Y) : [];
     el.innerHTML = `<div><h1>سنة ${Y} هجرية</h1><p class="mute">${E.fmt("f", E.j2f(a))} – ${E.fmt("f", E.j2f(b))}، ${E.hLeap(Y) ? "كبيسة (355 يومًا)" : "بسيطة (354 يومًا)"}${bk ? `، ص ${D["calendar-data"][Y - 1].p.join(" و")}` : ""}</p></div>
-    <form class="row noprint" id="yf"><button type="button" class="b" data-y="-1">السنة السابقة</button><label style="flex:0 1 110px"><input id="yy" inputmode="numeric" value="${Y}" aria-label="السنة الهجرية"></label><button class="b p">اذهب</button><button type="button" class="b" data-y="1">السنة التالية</button>${O.shakir(Y).length ? `<button type="button" class="b" data-sh="${shVols(Y)[0][0]}">اقرأ في محمود شاكر</button>` : ""}${bk ? `<button type="button" class="b" data-page="${pageOf(Y)}">صفحة الكتاب</button>` : ""}${framed ? "" : `<button type="button" class="b" data-print>طباعة</button>`}</form><p class="err" id="ye" hidden></p>
+    <form class="row noprint" id="yf"><button type="button" class="b" data-y="-1">السنة السابقة</button><label style="flex:0 1 110px"><input id="yy" inputmode="numeric" value="${Y}" aria-label="السنة الهجرية"></label><button class="b p">اذهب</button><button type="button" class="b" data-y="1">السنة التالية</button>${O.shakir(Y).length ? `<button type="button" class="b" data-sh="${shVols(Y).at(Y <= 1341 ? -1 : 0)}">اقرأ في محمود شاكر</button>` : ""}${bk ? `<button type="button" class="b" data-page="${pageOf(Y)}">صفحة الكتاب</button>` : ""}${framed ? "" : `<button type="button" class="b" data-print>طباعة</button>`}</form><p class="err" id="ye" hidden></p>
     ${bk ? "" : `<p class="note w">تاريخ محسوب رياضيًا وليس مستخرجًا من الكتاب.</p>`}
     <table class="yr"><thead><tr><th>الشهر</th><th>أوله</th><th>الإفرنكي</th><th>القبطي</th><th>أيامه</th><th class="pg">الصفحة</th></tr></thead><tbody>${E.H.map((n, i) => { const j = E.h2j(Y, i + 1), bad = R.some((r) => r.m === i + 1); return `<tr class="mon" data-m="${i + 1}"><td><button class="lk" aria-expanded="false">${n}</button>${bad ? ` <span class="tag no">تصويب</span>` : ""}</td><td>${E.W[E.wd(j)]}</td><td class="num">${E.fmt("f", E.j2f(j)).slice(0, -2)}</td><td class="num">${E.fmt("c", E.j2c(j)).slice(0, -2)}</td><td class="num">${E.hLen(Y, i + 1)}</td><td class="pg num">${bk ? pageOf(Y, i + 1) : "–"}</td></tr>`; }).join("")}</tbody></table>
     ${R.length ? `<div class="note w"><h3>خانات خالفت بقية صفها في الكتاب</h3><ul>${R.map((r) => `<li>${E.H[r.m - 1]}: ${esc(revText(r))}</li>`).join("")}</ul></div>` : ""}
@@ -257,32 +258,36 @@ async function yearWorld() {
   if (L.length || N.length) el.innerHTML = `<h2>${L.length ? "في العالم في السنة نفسها" : "أقرب الحوادث في العالم"}</h2><ul class="ev">${[...L.map((x) => worldLi(x)), ...N.map((x) => worldLi(x, x.h.y - y))].join("")}</ul>`;
 }
 /* ---------- قراءة محمود شاكر من نسخة الزائر ---------- */
-const shVols = (y) => O.shakir(y).flatMap(([, , n, t]) => n.split(" و").map((k) => [Number(k), n.includes("و") ? `${t} (${k === "5" ? "الأول" : "الثاني"})` : t]));
-const shBtns = (y) => shVols(y).map(([v, t], i) => `<button type="button" class="b${i ? "" : " p"}" data-sh="${v}">ج ${v}: ${t}</button>`).join("");
-const shName = (v) => { const x = O.SHAKIR.flatMap((r) => shVols(r[0])).find((r) => r[0] === v); return `ج ${v}: ${x?.[1] ?? ""}`; };
+const shVols = (y) => O.shakir(y).map(([, , v]) => v);
+const shBtn = (v, y, i) => { const q = place(v, y); return `<button type="button" class="b${i ? "" : " p"}" data-sh="${v}">ج ${v}: ${VOL[v].t}${q?.t && q.t !== VOL[v].t ? `، ${q.t}` : ""}</button>`; };
+const shBtns = (y) => { const L = shVols(y), k = y > 1342 ? 4 : L.length; return L.slice(0, k).map((v, i) => shBtn(v, y, i)).join("") + (y >= 923 && y <= 1342 ? `<button type="button" class="b" data-sh="8" data-sp="464">مصر في العهد العثماني</button>` : "") + (L.length > k ? `<details><summary>بقية البلدان</summary><div class="row">${L.slice(k).map((v) => shBtn(v, y, 1)).join("")}</div></details>` : ""); };
+const shName = (v) => `ج ${v}: ${VOL[v]?.t ?? ""}`;
 const RS = { v: 0, y: 0, p: 1, n: 0 };
-async function shOpen(v, y = Y, pick = false) {
+async function shOpen(v, y = Y, pick = false, at = 0) {
   const d = $("#rd"); Object.assign(RS, { v, y }); d.innerHTML = ""; if (!d.open) d.showModal();
-  const head = `<div class="rh"><b>${shName(v)}</b><button class="b" data-rd="close">إغلاق</button></div>`;
+  const head = `<div class="rh"><b>${shName(v)}<small id="rw"></small></b><button class="b" data-rd="close">إغلاق</button></div>`;
   const have = await Rd.get(v); if (RS.v !== v) return;
-  if (!have || pick) { d.innerHTML = `${head}<div class="re"><p><b>اختر ملف PDF للجزء ${v} مرة واحدة.</b> بعدها يُفتح بضغطة.</p><label class="b p">اختر الملف<input type="file" accept="application/pdf,.pdf" multiple data-shf hidden></label><p class="mute">يمكنك اختيار كل الأجزاء معًا، وسيُعرف كل جزء من اسم ملفه. تبقى الملفات على جهازك ولا تُرفع.</p>${have ? `<button class="lk" data-rd="back">أبقِ الملف الحالي</button>` : ""}</div>`; return; }
-  d.innerHTML = `${head}<div class="rc"><canvas></canvas><p class="mute">تُفتح الصفحة…</p></div><div class="rf"><button class="b" data-rd="-1" aria-label="الصفحة السابقة">السابقة</button><label><input id="rp" inputmode="numeric" aria-label="رقم الصفحة"><span id="rn"></span></label><button class="b p" data-rd="1" aria-label="الصفحة التالية">التالية</button><input type="range" id="rs" min="1" aria-label="تنقل سريع بين الصفحات"><div class="rl"><button class="lk" data-rd="first">أول الجزء</button><button class="lk" data-rd="last">آخره (الفهرس غالبًا)</button><button class="lk" data-rd="swap">تغيير الملف</button></div></div>`;
+  if (!have || pick) { d.innerHTML = `${head}<div class="re"><p><b>اختر ملف PDF للجزء ${v} مرة واحدة.</b> بعدها يُفتح بضغطة.</p><label class="b p">اختر الملف<input type="file" accept="application/pdf,.pdf" multiple data-shf hidden></label><p class="mute">يمكنك اختيار كل الأجزاء معًا، وسيتعرف الموقع على كل جزء بنفسه. تبقى الملفات على جهازك ولا تُرفع.</p>${have ? `<button class="lk" data-rd="back">أبقِ الملف الحالي</button>` : ""}</div>`; return; }
+  d.innerHTML = `${head}<div class="rc"><canvas></canvas><p class="mute">تُفتح الصفحة…</p></div><div class="rf"><button class="b" data-rd="-1" aria-label="الصفحة السابقة">السابقة</button><label><input id="rp" inputmode="numeric" aria-label="رقم الصفحة"><span id="rn"></span></label><button class="b p" data-rd="1" aria-label="الصفحة التالية">التالية</button><input type="range" id="rs" min="1" aria-label="تنقل سريع بين الصفحات"><div class="rl"><select id="rt" aria-label="الانتقال إلى فصل"><option value="">الفصول</option>${(VOL[v]?.c ?? []).map(([p, t]) => `<option value="${p}">${t}، ص ${p}</option>`).join("")}</select><button class="lk" data-rd="last">الفهرس</button><button class="lk" data-rd="swap">تغيير الملف</button></div></div>`;
   try { RS.n = await Rd.open(v); } catch (e) { console.error(e); if (RS.v === v) d.innerHTML = `${head}<div class="re"><p class="err">تعذر فتح هذا الملف. تأكد أنه PDF سليم وغير محمي بكلمة مرور.</p><button class="b p" data-rd="swap">اختر ملفًا آخر</button></div>`; return; }
-  if (RS.v !== v || !$("#rs")) return; $("#rs").max = RS.n; $("#rn").textContent = `من ${RS.n}`; shPage(Rd.startPage(Rd.marks(v), y), false);
+  if (RS.v !== v || !$("#rs")) return; $("#rs").max = RS.n; $("#rn").textContent = `من ${RS.n}`; const ok = VOL[v]?.n === RS.n, q = ok && !at ? place(v, y) : null; if (!ok) $("#rt").hidden = true; $("#rw").textContent = q ? `سنة ${y}هـ${q.t ? `، ${q.t}` : ""}` : "";
+  shPage(at && ok ? at : Rd.startPage(Rd.marks(v), y, v, RS.n), false);
 }
 async function shPage(p, save = true) {
   p = RS.p = Math.max(1, Math.min(RS.n, p || 1)); $("#rp").value = p; $("#rs").value = p; if (save) Rd.mark(RS.v, RS.y, p);
   try { if (await Rd.draw($("#rd canvas"), p)) { $(".rc p")?.remove(); $(".rc").scrollTop = 0; } } catch (e) { console.error(e); toast("تعذر عرض هذه الصفحة"); }
 }
 document.addEventListener("click", async (e) => {
-  const b = e.target.closest("[data-sh]"); if (b) return shOpen(Number(b.dataset.sh));
+  const b = e.target.closest("[data-sh]"); if (b) return shOpen(Number(b.dataset.sh), Y, false, Number(b.dataset.sp ?? 0));
   const k = e.target.closest("[data-rd]")?.dataset.rd; if (!k) return;
   if (k === "close") $("#rd").close(); else if (k === "first") shPage(1); else if (k === "last") shPage(RS.n); else if (k === "swap") shOpen(RS.v, RS.y, true); else if (k === "back") shOpen(RS.v, RS.y); else shPage(RS.p + Number(k));
 });
 document.addEventListener("change", async (e) => {
-  if (e.target.id === "rp") return shPage(int(e.target)); if (e.target.id === "rs") return shPage(Number(e.target.value));
+  if (e.target.id === "rp") return shPage(int(e.target)); if (e.target.id === "rs") return shPage(Number(e.target.value)); if (e.target.id === "rt") { if (e.target.value) shPage(Number(e.target.value)); e.target.value = ""; return; }
   if (!("shf" in (e.target.dataset ?? {}))) return; const F = [...e.target.files]; if (!F.length) return; navigator.storage?.persist?.().catch(() => {}); let ok = true, n = 0;
-  if (F.length === 1) { ok = await Rd.put(RS.v, F[0]); n = 1; } else for (const f of F) { const v = Rd.volOf(f.name); if (v) { ok = (await Rd.put(v, f)) && ok; n++; } }
+  const box = $(".re"), one = F.length === 1; let went = 0;
+  for (const [i, f] of F.entries()) { if (box && !one) box.innerHTML = `<p>يُحفظ الملف ${i + 1} من ${F.length}…</p>`; const v = (await Rd.detect(f)) || (one ? RS.v : 0); if (v && VOL[v]) { ok = (await Rd.put(v, f)) && ok; n++; went = v; } }
+  if (one && went && went !== RS.v) { toast(`هذا الملف هو الجزء ${went}، وحُفظ في موضعه. اختر ملف الجزء ${RS.v}.`); return shOpen(RS.v, RS.y); }
   if (!(await Rd.get(RS.v))) toast(`لم أجد الجزء ${RS.v} بين الملفات. اختره وحده.`); else if (!ok) toast("يعمل الآن، لكن المساحة لا تسمح بحفظ الملف"); else if (n > 1) toast(`حُفظت الأجزاء: ${n}`);
   shOpen(RS.v, RS.y);
 });
@@ -412,7 +417,7 @@ V.sources = () => {
     const s = D.sources, R = D["extraction-review"], ev = D["historical-events"], n = (k) => R.filter((r) => r.kind === k).length;
     el.innerHTML = `<div><h1>الكتاب والتوثيق</h1><p>${esc(s.book.title)}، ${esc(s.book.author)}. ${esc(s.book.edition)}</p></div>
     <div class="two"><div><h2>كيف قُرئت الجداول</h2><p>${esc(s.method.tables)}</p></div><div><h2>ما نوع تقويم الكتاب</h2><p>${esc(s.method.calendar)}</p></div><div><h2>التوقيعات</h2><p>${esc(s.method.events)}</p></div><div><h2>مشهد «في مثل هذا اليوم»</h2><p>الحوادث وتواريخها من الكتاب، وعناوينها القصيرة صياغة حديثة. أسماء العصور وألوان السماء والمباني من إعداد الموقع، وشكل القمر محسوب من يوم الشهر.</p></div><div><h2>الحقوق</h2><p>${esc(s.rights)}</p></div></div>
-    <div><h2>مصادر أخرى بجانب الكتاب</h2><p>تُعرض منفصلة ولا تغيّر جداول الكتاب ولا نصوصه.</p><div class="scroll"><table><thead><tr><th>المصدر</th><th>يغطي</th><th>فائدته</th></tr></thead><tbody>${Object.values(O.BOOKS).map((b) => `<tr><td><a href="https://shamela.ws/book/${b.id}" target="_blank" rel="noopener">${b.n}</a><br>${b.a}</td><td>${b.r}</td><td>${b.s}</td></tr>`).join("")}<tr><td>تقويم أم القرى</td><td>1300–1500هـ</td><td>التقويم الرسمي في السعودية، من مكتبة التواريخ في المتصفح</td></tr><tr><td>التاريخ الإسلامي<br>محمود شاكر السوري (ت 1436هـ)</td><td>إلى 1412هـ</td><td>يفتح الجزء المناسب لكل سنة من نسختك أنت، ولا يُنشر نصه لأن حقوقه محفوظة. حُددت أجزاء ما قبل 1342هـ من سنوات قيام الدول. وهو غير الأديب المصري محمود محمد شاكر</td></tr></tbody></table></div>
+    <div><h2>مصادر أخرى بجانب الكتاب</h2><p>تُعرض منفصلة ولا تغيّر جداول الكتاب ولا نصوصه.</p><div class="scroll"><table><thead><tr><th>المصدر</th><th>يغطي</th><th>فائدته</th></tr></thead><tbody>${Object.values(O.BOOKS).map((b) => `<tr><td><a href="https://shamela.ws/book/${b.id}" target="_blank" rel="noopener">${b.n}</a><br>${b.a}</td><td>${b.r}</td><td>${b.s}</td></tr>`).join("")}<tr><td>تقويم أم القرى</td><td>1300–1500هـ</td><td>التقويم الرسمي في السعودية، من مكتبة التواريخ في المتصفح</td></tr><tr><td>التاريخ الإسلامي<br>محمود شاكر السوري (ت 1436هـ)</td><td>إلى 1412هـ</td><td>يفتح الجزء المناسب لكل سنة من نسختك أنت، ولا يُنشر نصه لأن حقوقه محفوظة. مواضع السنين قُرئت من فهارس الأجزاء ورؤوس فصولها. وهو غير الأديب المصري محمود محمد شاكر</td></tr></tbody></table></div>
     <p id="ofs"></p><p><b>حوادث العالم:</b> ${D["world-events"]?.length ?? 278} حادثة اختارها الموقع من خارج الكتاب وصاغ عناوينها. قوبل كل تاريخ على حدة بصفحات الأيام في ويكيبيديا اليابانية (<a href="https://github.com/geocol/data-days" target="_blank" rel="noopener">data-days</a>) أو بصفحة الحادثة أو جدول تاريخ الطب في ويكيبيديا الإنجليزية. وما اختلف المصدران في يومه أُثبت بشهره أو سنته فقط. والاختيار لا يدعي الشمول.</p><p class="mute">نصوص الحوليات الرقمية من <a href="https://github.com/OpenITI" target="_blank" rel="noopener">مدونة OpenITI</a> برخصة <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.ar" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>: النسبة إلى المصدر، ولا استعمال تجاري، والترخيص بالمثل. وتخضع ملفات <span dir="ltr">annals.json</span> و<span dir="ltr">month-firsts.json</span> المستخرجة منها للرخصة نفسها.</p></div>
     <div class="note"><h2>نسختك من الكتاب</h2><p>اختر ملف PDF مرة واحدة ليفتح زر «صفحة الكتاب» الصفحة المقصودة. يبقى الملف على جهازك ولا يُرفع إلى أي مكان.</p><div class="row" id="bk"></div></div>
     <div><h2>قائمة المراجعة</h2><p class="mute">${n("misprint")} خانة خالفت بقية صفها، و${n("missing")} خانة ساقطة، و${n("unclear")} خانات غير واضحة في المسح، من 72,000 خانة. وفي التوقيعات ${nf(ev.filter((e) => !e.v).length)} نصًا ينتظر المراجعة بالعين.</p><div class="scroll"><table><thead><tr><th>السنة والشهر</th><th>الملاحظة</th><th>الصفحة</th></tr></thead><tbody>${R.map((r) => `<tr><td>${E.H[r.m - 1]} ${r.y}</td><td>${esc(revText(r))}</td><td><button class="lk" data-page="${r.p}">${r.p}</button></td></tr>`).join("")}</tbody></table></div></div>

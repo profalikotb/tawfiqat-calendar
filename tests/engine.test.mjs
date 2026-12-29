@@ -75,11 +75,18 @@ test("حوادث العالم: تواريخ صحيحة ومطابقة لليوم
 import { shakir } from "../js/others.js";
 test("دليل محمود شاكر: جزء لكل سنة بلا فجوات", () => {
   for (let y = 1; y <= 1412; y++) assert.ok(shakir(y).length, String(y));
-  assert.equal(shakir(661)[0][2], "7"); assert.equal(shakir(1000)[0][2], "8"); assert.equal(shakir(1413).length, 0);
+  assert.equal(shakir(661)[0][2], 7); assert.equal(shakir(1000)[0][2], 8); assert.equal(shakir(1415).length, 0);
 });
 import { volOf, startPage } from "../js/reader.js";
 test("قارئ محمود شاكر: رقم الجزء من اسم الملف وصفحة البدء", () => {
   const T = { "الجزء الثامن: العهد العثماني.pdf": 8, "الجزء السابع عشر: تركيا 1342 - 1409هـ 1924 - 1989م.pdf": 17, "الجزء الخامس_ الدولة العباسية ج 1.pdf": 5, "الجزء السادس: الدولة العباسية ج 2.pdf": 6, "07_110797.pdf": 7, "ج8.pdf": 8, "الجزء الحادي عشر بلاد العراق.pdf": 11, "الجزء الثالث.pdf": 3, "كتاب.pdf": 0, "الجزء ٧.pdf": 7 };
   for (const k in T) assert.equal(volOf(k), T[k], k);
-  assert.equal(startPage({}, 900), 1); assert.equal(startPage({ 930: 20, 1000: 90 }, 990), 90); assert.equal(startPage({ 930: 20 }, 930), 20);
+  assert.equal(volOf("Noor-Book.com_التاريخ_الإسلامي_10.pdf"), 11); assert.equal(volOf("Noor-Book.com_التاريخ_الإسلامي.pdf"), 1); assert.equal(volOf("Noor-Book_com_التاريخ_الإسلامي_19.pdf"), 22); assert.equal(volOf("Noor-Book.com_التاريخ_الإسلامي_20.pdf"), 0);
+  assert.equal(startPage({}, 900, 7, 328), 86); assert.equal(startPage({}, 900, 7, 300), 1); assert.equal(startPage({ 900: 90 }, 900, 7, 328), 90); assert.equal(startPage({ 1000: 90 }, 990, 8, 10), 90);
+});
+import { VOL, SIZE, byPages, place } from "../js/shakir-index.js";
+test("فهرس محمود شاكر: الصفحات داخل الأجزاء والسنين مرتبة", () => {
+  for (const v in VOL) { const { n, y = [], c } = VOL[v]; assert.equal(byPages(n), Number(v)); for (const [p] of c) assert.ok(p >= 1 && p <= n); y.forEach(([a, p], i) => { assert.ok(p >= 1 && p <= n); if (i) assert.ok(a >= y[i - 1][0], v + ":" + a); }); }
+  assert.equal(new Set(Object.values(SIZE)).size, Object.keys(VOL).length);
+  assert.deepEqual(place(8, 1000), { p: 126, t: "مراد الثالث" }); assert.deepEqual(place(6, 500), { p: 232, t: "المستظهر" }); assert.equal(place(14, 1380), null);
 });
