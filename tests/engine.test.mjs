@@ -82,7 +82,7 @@ test("قارئ محمود شاكر: رقم الجزء من اسم الملف و�
   const T = { "الجزء الثامن: العهد العثماني.pdf": 8, "الجزء السابع عشر: تركيا 1342 - 1409هـ 1924 - 1989م.pdf": 17, "الجزء الخامس_ الدولة العباسية ج 1.pdf": 5, "الجزء السادس: الدولة العباسية ج 2.pdf": 6, "07_110797.pdf": 7, "ج8.pdf": 8, "الجزء الحادي عشر بلاد العراق.pdf": 11, "الجزء الثالث.pdf": 3, "كتاب.pdf": 0, "الجزء ٧.pdf": 7 };
   for (const k in T) assert.equal(volOf(k), T[k], k);
   assert.equal(volOf("Noor-Book.com_التاريخ_الإسلامي_10.pdf"), 11); assert.equal(volOf("Noor-Book.com_التاريخ_الإسلامي.pdf"), 1); assert.equal(volOf("Noor-Book_com_التاريخ_الإسلامي_19.pdf"), 22); assert.equal(volOf("Noor-Book.com_التاريخ_الإسلامي_20.pdf"), 0);
-  assert.equal(startPage({}, 900, 7, 328), 86); assert.equal(startPage({}, 900, 7, 300), 1); assert.equal(startPage({ 900: 90 }, 900, 7, 328), 90); assert.equal(startPage({ 1000: 90 }, 990, 8, 10), 90);
+  assert.equal(startPage({}, 900, 7, 328), 86); assert.equal(startPage({}, 900, 7, 300), 1); assert.equal(startPage({ 900: 90 }, 900, 7, 328), 86); assert.equal(startPage({ 1000: 90 }, 990, 8, 10), 90);
 });
 import { VOL, SIZE, byPages, place } from "../js/shakir-index.js";
 test("فهرس محمود شاكر: الصفحات داخل الأجزاء والسنين مرتبة", () => {

@@ -265,12 +265,12 @@ const shName = (v) => `ج ${v}: ${VOL[v]?.t ?? ""}`;
 const RS = { v: 0, y: 0, p: 1, n: 0 };
 async function shOpen(v, y = Y, pick = false, at = 0) {
   const d = $("#rd"); Object.assign(RS, { v, y }); d.innerHTML = ""; if (!d.open) d.showModal();
-  const head = `<div class="rh"><b>${shName(v)}<small id="rw"></small></b><button class="b" data-rd="close">إغلاق</button></div>`;
+  const head = `<div class="rh"><b>${shName(v)}<small>سنة <input id="ry" inputmode="numeric" enterkeyhint="go" value="${y}" aria-label="اكتب سنة هجرية لتفتح صفحتها"> هـ<span id="rw"></span></small></b><button class="b" data-rd="close">إغلاق</button></div>`;
   const have = await Rd.get(v); if (RS.v !== v) return;
   if (!have || pick) { d.innerHTML = `${head}<div class="re"><p><b>اختر ملف PDF للجزء ${v} مرة واحدة.</b> بعدها يُفتح بضغطة.</p><label class="b p">اختر الملف<input type="file" accept="application/pdf,.pdf" multiple data-shf hidden></label><p class="mute">يمكنك اختيار كل الأجزاء معًا، وسيتعرف الموقع على كل جزء بنفسه. تبقى الملفات على جهازك ولا تُرفع.</p>${have ? `<button class="lk" data-rd="back">أبقِ الملف الحالي</button>` : ""}</div>`; return; }
-  d.innerHTML = `${head}<div class="rc"><canvas></canvas><p class="mute">تُفتح الصفحة…</p></div><div class="rf"><button class="b" data-rd="-1" aria-label="الصفحة السابقة">السابقة</button><label><input id="rp" inputmode="numeric" aria-label="رقم الصفحة"><span id="rn"></span></label><button class="b p" data-rd="1" aria-label="الصفحة التالية">التالية</button><input type="range" id="rs" min="1" aria-label="تنقل سريع بين الصفحات"><div class="rl"><select id="rt" aria-label="الانتقال إلى فصل"><option value="">الفصول</option>${(VOL[v]?.c ?? []).map(([p, t]) => `<option value="${p}">${t}، ص ${p}</option>`).join("")}</select><button class="lk" data-rd="last">الفهرس</button><button class="lk" data-rd="swap">تغيير الملف</button></div></div>`;
+  d.innerHTML = `${head}<div class="rc"><canvas></canvas><p class="mute">تُفتح الصفحة…</p></div><div class="rf"><button class="b" data-rd="-1" aria-label="الصفحة السابقة">السابقة</button><label><input id="rp" inputmode="numeric" aria-label="رقم الصفحة"><span id="rn"></span></label><button class="b p" data-rd="1" aria-label="الصفحة التالية">التالية</button><input type="range" id="rs" min="1" aria-label="تنقل سريع بين الصفحات"><div class="rl"><button class="lk" id="rc" data-rd="go" hidden></button><select id="rt" aria-label="الانتقال إلى فصل"><option value="">الفصول</option>${(VOL[v]?.c ?? []).map(([p, t]) => `<option value="${p}">${t}، ص ${p}</option>`).join("")}</select><button class="lk" data-rd="last">الفهرس</button><button class="lk" data-rd="swap">تغيير الملف</button></div></div>`;
   try { RS.n = await Rd.open(v); } catch (e) { console.error(e); if (RS.v === v) d.innerHTML = `${head}<div class="re"><p class="err">تعذر فتح هذا الملف. تأكد أنه PDF سليم وغير محمي بكلمة مرور.</p><button class="b p" data-rd="swap">اختر ملفًا آخر</button></div>`; return; }
-  if (RS.v !== v || !$("#rs")) return; $("#rs").max = RS.n; $("#rn").textContent = `من ${RS.n}`; const ok = VOL[v]?.n === RS.n, q = ok && !at ? place(v, y) : null; if (!ok) $("#rt").hidden = true; $("#rw").textContent = q ? `سنة ${y}هـ${q.t ? `، ${q.t}` : ""}` : "";
+  if (RS.v !== v || !$("#rs")) return; if (VOL[v]?.n !== RS.n && (await Rd.refile(v, RS.n))) return shOpen(v, y, false, at); $("#rs").max = RS.n; $("#rn").textContent = `من ${RS.n}`; const ok = VOL[v]?.n === RS.n, q = ok && !at ? place(v, y) : null; if (!ok) $("#rt").hidden = true; $("#rw").textContent = q?.t ? `، ${q.t}` : ""; const m = Rd.marks(v)[y]; if (q && m && m !== q.p) { $("#rc").hidden = false; $("#rc").dataset.p = m; $("#rc").textContent = `تابع من ص ${m}`; }
   shPage(at && ok ? at : Rd.startPage(Rd.marks(v), y, v, RS.n), false);
 }
 async function shPage(p, save = true) {
@@ -280,9 +280,10 @@ async function shPage(p, save = true) {
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-sh]"); if (b) return shOpen(Number(b.dataset.sh), Y, false, Number(b.dataset.sp ?? 0));
   const k = e.target.closest("[data-rd]")?.dataset.rd; if (!k) return;
-  if (k === "close") $("#rd").close(); else if (k === "first") shPage(1); else if (k === "last") shPage(RS.n); else if (k === "swap") shOpen(RS.v, RS.y, true); else if (k === "back") shOpen(RS.v, RS.y); else shPage(RS.p + Number(k));
+  if (k === "close") $("#rd").close(); else if (k === "first") shPage(1); else if (k === "last") shPage(RS.n); else if (k === "go") shPage(Number($("#rc").dataset.p)); else if (k === "swap") shOpen(RS.v, RS.y, true); else if (k === "back") shOpen(RS.v, RS.y); else shPage(RS.p + Number(k));
 });
 document.addEventListener("change", async (e) => {
+  if (e.target.id === "ry") { const y = int(e.target); if (!(y >= 1 && y <= 1414)) return toast("اكتب سنة من 1 إلى 1414هـ"); const L = shVols(y); return shOpen(L.includes(RS.v) && VOL[RS.v].y ? RS.v : L.at(y <= 1341 ? -1 : 0), y); }
   if (e.target.id === "rp") return shPage(int(e.target)); if (e.target.id === "rs") return shPage(Number(e.target.value)); if (e.target.id === "rt") { if (e.target.value) shPage(Number(e.target.value)); e.target.value = ""; return; }
   if (!("shf" in (e.target.dataset ?? {}))) return; const F = [...e.target.files]; if (!F.length) return; navigator.storage?.persist?.().catch(() => {}); let ok = true, n = 0;
   const box = $(".re"), one = F.length === 1; let went = 0;

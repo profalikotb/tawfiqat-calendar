@@ -20,11 +20,13 @@ export async function put(v, f) { mem[v] = f; if (cur.v === v) cur = {}; try { a
 export async function drop(v) { delete mem[v]; if (cur.v === v) cur = {}; try { await run("readwrite", (s) => s.delete(key(v))); } catch {} }
 
 const LS = "tw-sh", all = () => { try { return JSON.parse(localStorage.getItem(LS)) ?? {}; } catch { return {}; } };
-/** صفحة البدء: ما وصل إليه الزائر في هذه السنة، ثم موضعها في الفهرس، ثم أقرب سنة قرأها. n عدد صفحات ملفه */
+/** صفحة البدء: موضع السنة في الفهرس أولًا، فإن لم يوجد فما وصل إليه الزائر في هذه السنة، ثم أقرب سنة قرأها. n عدد صفحات ملفه */
 export function startPage(marks, y, v, n) {
-  if (marks?.[y]) return marks[y]; const q = VOL[v]?.n === n ? place(v, y) : null; if (q) return q.p;
+  const q = VOL[v]?.n === n ? place(v, y) : null; if (q) return q.p; if (marks?.[y]) return marks[y];
   const k = Object.keys(marks ?? {}).map(Number); return k.length ? marks[k.reduce((a, b) => (Math.abs(b - y) < Math.abs(a - y) ? b : a))] : 1;
 }
+/** ملف حُفظ في غير جزئه: يُنقل إلى جزئه الصحيح، ويعيد رقمه */
+export async function refile(v, n) { const w = byPages(n); if (!w || w === v) return 0; const f = await get(v); if (!(await get(w))) await put(w, f); await drop(v); return w; }
 export const marks = (v) => all()[v] ?? {};
 export function mark(v, y, p) { try { const a = all(); (a[v] ??= {})[y] = p; localStorage.setItem(LS, JSON.stringify(a)); } catch {} }
 
