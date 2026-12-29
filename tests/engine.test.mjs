@@ -72,3 +72,8 @@ test("حوادث العالم: تواريخ صحيحة ومطابقة لليوم
   for (const e of W) if (e.d) { const g = e.j >= E.greg2j(1582, 10, 15) && !load("world-events.json").find((r) => r[4] === e.t)[3] ? E.j2greg(e.j) : E.j2jul(e.j); assert.deepEqual([g.y, g.m, g.d], [e.y, e.m, e.d]); }
   assert.equal(new Set(W.map((e) => e.t)).size, W.length); assert.ok(sameDay(W, { m: 12, d: 27 }).some((e) => e.y === 1831)); assert.equal(E.W[E.wd(W.find((e) => e.y === 1492 && e.d).j)], "الجمعة"); assert.ok(inYear(W, 857).some((e) => e.y === 1453));
 });
+import { shakir } from "../js/others.js";
+test("دليل محمود شاكر: جزء لكل سنة بلا فجوات", () => {
+  for (let y = 1; y <= 1412; y++) assert.ok(shakir(y).length, String(y));
+  assert.equal(shakir(661)[0][2], "7"); assert.equal(shakir(1000)[0][2], "8"); assert.equal(shakir(1413).length, 0);
+});

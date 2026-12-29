@@ -1,5 +1,5 @@
 // يعمل البرنامج دون إنترنت بعد أول فتح. غيّر الرقم مع كل تحديث للبيانات أو الملفات.
-const V = "tw-6";
+const V = "tw-7";
 const CORE = ["./", "css/app.css", "js/app.js", "js/engine.js", "js/export.js", "js/book.js", "js/today.js", "js/others.js", "manifest.webmanifest", "icons/icon-192.png",
   "data/calendar-data.json", "data/historical-events.json", "data/nile-flood-data.json", "data/extraction-review.json", "data/sources.json", "data/annals.json", "data/month-firsts.json", "data/world-events.json",
   "fonts/amiri-arabic-700-normal.woff2", "fonts/amiri-arabic-400-normal.woff2", "fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2", "fonts/ibm-plex-sans-arabic-arabic-600-normal.woff2", "fonts/ibm-plex-sans-arabic-latin-400-normal.woff2", "fonts/ibm-plex-sans-arabic-latin-600-normal.woff2",
